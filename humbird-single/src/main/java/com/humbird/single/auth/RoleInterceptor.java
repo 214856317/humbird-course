@@ -9,6 +9,7 @@ import com.humbird.single.user.entity.User;
 import com.humbird.single.user.mapper.UserRoleMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
@@ -31,6 +32,10 @@ public class RoleInterceptor implements HandlerInterceptor {
     private final UserRoleMapper userRoleMapper;
     private final StringRedisTemplate redis;
     private final ObjectMapper objectMapper;
+
+    /** 缓存总开关：application.yml humbird.cache.enabled，false 时每个请求直查角色表（压测基线用） */
+    @Value("${humbird.cache.enabled:true}")
+    private boolean enabled;
 
     public RoleInterceptor(UserRoleMapper userRoleMapper, StringRedisTemplate redis, ObjectMapper objectMapper) {
         this.userRoleMapper = userRoleMapper;
@@ -70,9 +75,12 @@ public class RoleInterceptor implements HandlerInterceptor {
         throw new BusinessException(ErrorCode.FORBIDDEN);
     }
 
-    /** 读角色：先缓存后回源，回填带 TTL。缓存数据坏了就删掉当没有；写缓存失败不影响鉴权。 */
+    /** 读角色：先缓存后回源，回填带 TTL；开关关闭时直查 DB。缓存数据坏了就删掉当没有；写缓存失败不影响鉴权。 */
     private List<String> loadRoles(Long userId) {
         String key = "roles:" + userId;
+        if (!enabled) {
+            return userRoleMapper.selectRoleCodesByUserId(userId);
+        }
         String cached = redis.opsForValue().get(key);
         if (cached != null) {
             try {

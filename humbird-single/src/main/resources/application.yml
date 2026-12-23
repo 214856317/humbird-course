@@ -25,6 +25,8 @@ spring:
     time-zone: Asia/Shanghai
 
 humbird:
+  cache:
+    enabled: true              # 缓存总开关：true=1B-09 全部缓存生效；false=全部直查 DB（压测基线/对比）
   jwt:
     secret: humbird-course-jwt-secret-key-change-in-production   # HMAC-SHA256 至少 32 字节
     access-ttl-minutes: 120    # accessToken 2 小时
