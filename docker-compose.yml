@@ -1,0 +1,91 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: humbird-mysql
+    ports: ["3306:3306"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: humbird
+    volumes:
+      - ./docker/mysql/data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d    # 启动自动执行建表脚本
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-uroot", "-proot123"]
+      interval: 10s
+      retries: 10
+
+  rustfs:   # 对象存储（S3兼容；MinIO社区版2025已归档下架，教学改用RustFS平替）
+    image: docker.m.daocloud.io/rustfs/rustfs
+    container_name: humbird-rustfs
+    ports: ["9000:9000", "9001:9001"]   # 9000=S3 API（后端连这个），9001=Web控制台
+    environment:
+      RUSTFS_ACCESS_KEY: minio
+      RUSTFS_SECRET_KEY: minio123
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes:
+      - ./docker/minio/data:/data
+
+  redis:
+    image: redis:7
+    container_name: humbird-redis
+    ports: ["6379:6379"]
+    command: redis-server --appendonly yes
+    volumes:
+      - ./docker/redis/data:/data
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: humbird-mq-namesrv
+    ports: ["9876:9876"]
+    command: sh mqnamesrv
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.1
+    container_name: humbird-mq-broker
+    ports: ["10911:10911", "10909:10909"]
+    depends_on: [rocketmq-namesrv]
+    environment:
+      JAVA_OPTS: "-Xmx512m"
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+    volumes:
+      - ./docker/rocketmq/broker.conf:/home/rocketmq/conf/broker.conf   # brokerIP1=host.docker.internal：宿主机可达（否则宣告容器内网 IP，应用连 broker 失败）
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c /home/rocketmq/conf/broker.conf
+
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: humbird-nacos
+    ports: ["8848:8848"]
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+
+  elasticsearch:
+    image: elasticsearch:8.14.1
+    container_name: humbird-es
+    ports: ["9200:9200"]
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    volumes:
+      - ./docker/es/data:/usr/share/elasticsearch/data
+
+  kibana:
+    image: kibana:8.14.1
+    container_name: humbird-kibana
+    ports: ["5601:5601"]
+    depends_on: [elasticsearch]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: humbird-prometheus
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: humbird-grafana
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin123

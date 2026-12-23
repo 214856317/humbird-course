@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜂鸟生活 · 登录 / 注册</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="auth-box card">
+  <div style="text-align:center;font-size:22px;font-weight:bold;margin-bottom:18px;">
+    <span style="color:#ffd161;">🐦</span> 蜂鸟生活
+  </div>
+
+  <div class="tabs">
+    <div id="tabLogin" class="active" onclick="switchTab('login')">登录</div>
+    <div id="tabReg" onclick="switchTab('register')">注册</div>
+  </div>
+
+  <div class="field">
+    <label>用户名</label>
+    <input id="username" maxlength="32" placeholder="admin / merchant01 / rider01 / 普通用户名">
+  </div>
+  <div class="field">
+    <label>密码</label>
+    <input id="password" type="password" maxlength="64" placeholder="演示账号密码统一 pass1234">
+  </div>
+  <div class="field" id="nicknameField" style="display:none;">
+    <label>昵称（注册可选，默认同用户名）</label>
+    <input id="nickname" maxlength="32">
+  </div>
+
+  <button class="btn primary" id="submitBtn" onclick="doSubmit()">登 录</button>
+  <div class="msg" id="msg"></div>
+  <div class="tip">
+    演示账号（密码均 pass1234）：admin（平台运营）/ merchant01（商家，绑定蜂鸟黄焖鸡）/ rider01（骑手）；注册的新用户自动获得 user 角色。
+    登录后进入四端工作台，顶部标签切换端——无权限的端由后端 @RequireRole 拦截（1003）。
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+  let mode = 'login';
+
+  function switchTab(m) {
+    mode = m;
+    document.getElementById('tabLogin').className = m === 'login' ? 'active' : '';
+    document.getElementById('tabReg').className = m === 'register' ? 'active' : '';
+    document.getElementById('nicknameField').style.display = m === 'register' ? 'block' : 'none';
+    document.getElementById('submitBtn').textContent = m === 'login' ? '登 录' : '注册并登录';
+    setMsg('');
+  }
+
+  function setMsg(text, ok) {
+    const el = document.getElementById('msg');
+    el.textContent = text || '';
+    el.className = 'msg' + (ok ? ' ok' : text ? ' err' : '');
+  }
+
+  async function doSubmit() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    if (!username || !password) { setMsg('用户名和密码都要填'); return; }
+    setMsg('');
+
+    if (mode === 'register') {
+      const nickname = document.getElementById('nickname').value.trim();
+      const reg = await API.post('/auth/register', { username, password, nickname: nickname || null });
+      if (reg.code !== 0) { setMsg('注册失败：' + reg.message); return; }
+    }
+
+    const r = await API.post('/auth/login', { username, password });
+    if (r.code !== 0) { setMsg('登录失败：' + r.message); return; }
+    localStorage.setItem('accessToken', r.data.accessToken);
+    localStorage.setItem('refreshToken', r.data.refreshToken);
+
+    const id = await loadIdentity();
+    if (id) location.href = '/app.html';
+  }
+
+  // 已登录过：直接进工作台
+  (async () => {
+    if (!API.token()) return;
+    const r = await API.get('/api/user/identity');
+    if (r.code === 0) {
+      localStorage.setItem('identity', JSON.stringify(r.data));
+      location.href = '/app.html';
+    }
+  })();
+</script>
+</body>
+</html>

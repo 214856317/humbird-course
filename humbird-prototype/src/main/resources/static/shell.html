@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜂鸟生活 · 四端原型</title>
+  <link rel="stylesheet" href="css/proto.css">
+</head>
+<body>
+<div class="topnav">
+  <div class="logo"><span class="bird">🐦</span>蜂鸟生活</div>
+  <div class="tabs">
+    <div class="tab active" data-tab="user">用户端</div>
+    <div class="tab" data-tab="merchant">商家端</div>
+    <div class="tab" data-tab="rider">骑手端</div>
+    <div class="tab" data-tab="ops">平台运营</div>
+  </div>
+  <span id="displayName" style="color:#ccc;"></span>
+  <div class="logout" id="logoutBtn">退出</div>
+</div>
+
+<div class="container">
+  <div class="proto-badge">原型演示 · 内存数据不落库，重启即清空 · 可完整点通「下单→支付→接单→出餐→抢单→送达」</div>
+
+  <!-- ===================== 用户端（仿外卖 App：底部 首页 / 购物车 / 我的） ===================== -->
+  <div id="section-user" class="user-wrap">
+    <!-- 首页 -->
+    <div id="userHome">
+      <div class="user-banner">📍 大学城 · <span id="userHomeTip">大家都在吃</span></div>
+      <div class="shop-grid user-grid" id="shopGrid"></div>
+      <div id="shopPage" style="display:none;">
+        <h2 class="section-title" id="shopTitle"></h2>
+        <div class="shop-layout">
+          <div class="shop-side" id="shopSide"></div>
+          <div class="shop-main" id="shopMain"></div>
+        </div>
+      </div>
+    </div>
+    <!-- 购物车 -->
+    <div id="userCartPage" style="display:none;"></div>
+    <!-- 我的 -->
+    <div id="userMinePage" style="display:none;"></div>
+  </div>
+
+  <!-- ===================== 商家端（看板 / 订单 / 商品管理） ===================== -->
+  <div id="section-merchant" style="display:none;">
+    <div class="subtabs">
+      <div class="tab active" data-mtab="dash">订单看板</div>
+      <div class="tab" data-mtab="orders">订单</div>
+      <div class="tab" data-mtab="menu">商品管理</div>
+    </div>
+    <div id="mDash">
+      <div class="stat-grid" id="merchantStats"></div>
+      <div class="card" style="color:#666;line-height:1.9;">今日订单处理入口在「订单」页——待接单的会第一时间出现；出餐后订单自动进入骑手抢单大厅。</div>
+    </div>
+    <div id="mOrders" style="display:none;"><div id="merchantOrders"></div></div>
+    <div id="mMenu" style="display:none;">
+      <h2 class="section-title">商品管理（SPU / SKU / 规格 / 价格 / 库存）
+        <button class="btn primary" id="addSpuBtn" style="margin-left:12px;">+ 新增 SPU（商品）</button>
+        <button class="btn plain" id="addSkuBtn" style="margin-left:8px;">+ 新增 SKU（规格）</button>
+      </h2>
+      <div id="merchantMenu"></div>
+    </div>
+  </div>
+
+  <!-- ===================== 骑手端（抢单大厅 / 进行中 / 我的收入） ===================== -->
+  <div id="section-rider" style="display:none;">
+    <div class="subtabs">
+      <div class="tab active" data-rtab="grab">抢单大厅</div>
+      <div class="tab" data-rtab="deliver">进行中配送</div>
+      <div class="tab" data-rtab="income">我的收入</div>
+    </div>
+    <div id="rGrab"><div class="grab-grid" id="riderGrab"></div></div>
+    <div id="rDeliver" style="display:none;"><div id="riderDelivering"></div></div>
+    <div id="rIncome" style="display:none;">
+      <div class="stat-grid" id="riderIncome"></div>
+      <h2 class="section-title">收入明细（已完成配送）</h2>
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="proto-table" id="riderCompleted"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 平台运营（看板 / 商家管理 / 平台订单 / 用户管理 / 骑手管理） ===================== -->
+  <div id="section-ops" style="display:none;">
+    <div class="subtabs">
+      <div class="tab active" data-otab="dash">平台看板</div>
+      <div class="tab" data-otab="merchant">商家管理</div>
+      <div class="tab" data-otab="orders">平台订单</div>
+      <div class="tab" data-otab="user">用户管理</div>
+      <div class="tab" data-otab="rider">骑手管理</div>
+    </div>
+    <div id="oDash"><div class="stat-grid" id="opsStats"></div></div>
+    <div id="oMerchant" style="display:none;">
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="proto-table" id="opsAuditTable"></table>
+      </div>
+    </div>
+    <div id="oOrders" style="display:none;">
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="proto-table" id="opsOrderTable"></table>
+      </div>
+    </div>
+    <div id="oUser" style="display:none;">
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="proto-table" id="opsUserTable"></table>
+      </div>
+    </div>
+    <div id="oRider" style="display:none;">
+      <div class="card" style="padding:0;overflow:auto;">
+        <table class="proto-table" id="opsRiderTable"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 用户端：购物车悬浮条（仅首页显示） -->
+<div class="cart-bar" id="cartBar" style="display:none;bottom:58px;">
+  <span id="cartSummary">购物车是空的</span>
+  <button class="go" id="checkoutBtn">去结算</button>
+</div>
+
+<!-- 用户端：底部 Tab 栏 -->
+<div class="usertabbar" id="userTabbar">
+  <div class="utab active" data-utab="home"><div class="ico">🏠</div>首页</div>
+  <div class="utab" data-utab="cart"><div class="ico">🛒</div>购物车<span class="mini-badge" id="cartBadge" style="display:none;">0</span></div>
+  <div class="utab" data-utab="mine"><div class="ico">👤</div>我的</div>
+</div>
+
+<script src="js/proto.js"></script>
+<script>
+  var displayName = localStorage.getItem('protoDisplayName') || '平台管理员';
+  document.getElementById('displayName').textContent = '你好，' + displayName;
+  document.getElementById('logoutBtn').addEventListener('click', function () {
+    fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Auth-Token': localStorage.getItem('protoToken') } })
+      .finally(function () {
+        localStorage.removeItem('protoToken');
+        localStorage.removeItem('protoDisplayName');
+        location.href = 'login.html';
+      });
+  });
+
+  /* ==================== 顶部 Tab 切换（每次切入都刷新，保证四端联动可见） ==================== */
+  var tabs = document.querySelectorAll('.topnav .tab');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () { switchTab(tab.dataset.tab); });
+  });
+  function switchTab(name) {
+    tabs.forEach(function (t) { t.classList.toggle('active', t.dataset.tab === name); });
+    ['user', 'merchant', 'rider', 'ops'].forEach(function (s) {
+      document.getElementById('section-' + s).style.display = s === name ? '' : 'none';
+    });
+    document.getElementById('userTabbar').style.display = (name === 'user') ? 'flex' : 'none';
+    document.getElementById('cartBar').style.display = 'none';
+    if (name === 'user') { switchUserTab(currentUserTab); }
+    if (name === 'merchant') loadMerchant();
+    if (name === 'rider') loadRider();
+    if (name === 'ops') loadOps();
+  }
+
+  /* ==================== 用户端底部三 Tab ==================== */
+  var currentUserTab = 'home';
+  var userTabEls = document.querySelectorAll('#userTabbar .utab');
+  userTabEls.forEach(function (el) {
+    el.addEventListener('click', function () { switchUserTab(el.dataset.utab); });
+  });
+  function switchUserTab(which) {
+    currentUserTab = which;
+    userTabEls.forEach(function (t) { t.classList.toggle('active', t.dataset.utab === which); });
+    document.getElementById('userHome').style.display = which === 'home' ? '' : 'none';
+    document.getElementById('userCartPage').style.display = which === 'cart' ? '' : 'none';
+    document.getElementById('userMinePage').style.display = which === 'mine' ? '' : 'none';
+    document.getElementById('cartBar').style.display = (which === 'home') ? '' : 'none';
+    if (which === 'home') { loadUserShops(); cartRefresh(); }
+    if (which === 'cart') loadUserCart();
+    if (which === 'mine') loadMine();
+  }
+
+  function statCard(value, label, accent) {
+    return '<div class="card stat-card' + (accent ? ' accent' : '') + '"><div class="num">' + value + '</div>'
+      + '<div class="label">' + label + '</div></div>';
+  }
+  function orderTag(statusText) {
+    var map = { '待支付': 'yellow', '待接单': 'yellow', '制作中': 'blue', '待取餐': 'blue',
+      '配送中': 'blue', '已送达': 'green', '已取消': 'gray' };
+    return '<span class="tag ' + (map[statusText] || 'gray') + '">' + esc(statusText) + '</span>';
+  }
+  function bindClicks(rootSel, act, fn) {
+    document.querySelectorAll(rootSel + ' [data-act="' + act + '"]').forEach(function (btn) {
+      btn.addEventListener('click', function () { fn(btn); });
+    });
+  }
+
+  /* ==================== 用户端：首页（两列店铺卡片，可滚动） ==================== */
+  function loadUserShops() {
+    api('/api/proto/user/merchants').then(function (list) {
+      document.getElementById('shopGrid').innerHTML = list.map(function (m) {
+        return '<div class="card shop-card" data-id="' + m.id + '" data-name="' + esc(m.storeName) + '">'
+          + '<div class="shop-logo">🍗</div>'
+          + '<div class="shop-name">' + esc(m.storeName) + '</div>'
+          + '<div class="shop-meta"><span class="score">' + m.score + ' 分</span> · 月售 ' + m.monthSales
+          + '<br>起送 ¥' + m.minPrice + ' · ' + esc(m.statusText)
+          + '<br><span class="shop-addr">' + esc(m.address) + '</span></div>'
+          + '</div>';
+      }).join('');
+      document.querySelectorAll('#shopGrid .shop-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          openShop(parseInt(card.dataset.id, 10), card.dataset.name);
+        });
+      });
+    });
+  }
+
+  function backToShops() {
+    document.getElementById('shopPage').style.display = 'none';
+    document.getElementById('shopGrid').style.display = '';
+    document.getElementById('cartBar').style.display = currentUserTab === 'home' ? '' : 'none';
+  }
+
+  var currentShop = { id: 0, name: '' };
+  function openShop(id, name) {
+    currentShop = { id: id, name: name };
+    document.getElementById('shopGrid').style.display = 'none';
+    document.getElementById('shopTitle').innerHTML =
+      '<span class="btn plain" id="shopBack" style="margin-right:10px;">← 返回</span>' + esc(name);
+    document.getElementById('shopBack').addEventListener('click', backToShops);
+    document.getElementById('shopPage').style.display = '';
+
+    api('/api/proto/user/merchants/' + id + '/menu').then(function (menu) {
+      renderShopSide(menu.categories);
+      if (menu.categories.length) renderShopCategory(menu.categories[0]);
+    });
+  }
+
+  function renderShopSide(categories) {
+    var side = document.getElementById('shopSide');
+    side.innerHTML = categories.map(function (c, i) {
+      return '<div class="side-item" data-i="' + i + '">' + esc(c.name) + '</div>';
+    }).join('');
+    side.querySelectorAll('.side-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        side.querySelectorAll('.side-item').forEach(function (x) { x.classList.remove('active'); });
+        item.classList.add('active');
+        renderShopCategory(categories[parseInt(item.dataset.i, 10)]);
+      });
+    });
+  }
+
+  function renderShopCategory(category) {
+    var main = document.getElementById('shopMain');
+    main.innerHTML = category.spus.map(function (spu) {
+      var minPrice = spu.skus.length
+        ? Math.min.apply(null, spu.skus.map(function (s) { return s.price; })) : null;
+      var onShelf = spu.status === 1 && spu.skus.length > 0;
+      return '<div class="card dish-item">'
+        + '<div><div class="dish-name">' + esc(spu.name) + '</div>'
+        + '<div class="dish-desc">' + esc(spu.description) + '</div>'
+        + (minPrice != null ? '<div class="dish-price">' + yuan(minPrice) + ' <span class="dish-sales">月售 '
+          + spu.skus.reduce(function (s, k) { return s + k.sales; }, 0) + '</span></div>' : '')
+        + '</div>'
+        + (onShelf
+          ? '<button class="btn-add" data-spu="' + spu.id + '">' + (spu.attrKeys.length ? '选规格' : '加入购物车') + '</button>'
+          : '<span class="dish-status-tag">待补规格 / 已下架</span>')
+        + '</div>';
+    }).join('');
+    main.querySelectorAll('.btn-add').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var spu = category.spus.filter(function (s) { return String(s.id) === btn.dataset.spu; })[0];
+        if (spu.attrKeys.length) { openSpuModal(spu); } else { addToCart(spu.skus[0], spu, 1); }
+      });
+    });
+  }
+
+  /* —— 规格选择弹窗：attr_key × attr_value 组合定位 SKU（sku_attr_relation 的前端表现） —— */
+  var modalState = {};
+  function openSpuModal(spu) {
+    modalState = { selection: {} };
+    var html = '<div class="modal-mask" id="spuMask"><div class="modal">'
+      + '<h3>' + esc(spu.name) + '</h3>';
+    html += spu.attrKeys.map(function (key) {
+      return '<div class="attr-group"><div class="attr-name">' + esc(key.attrName) + '</div><div class="attr-options">'
+        + key.values.map(function (v, vi) {
+          return '<span class="attr-opt' + (vi === 0 ? ' selected' : '') + '" data-key="' + esc(key.attrName)
+            + '" data-value="' + esc(v.attrValue) + '">' + esc(v.attrValue) + '</span>';
+        }).join('') + '</div></div>';
+    }).join('');
+    html += '<div class="selected-line" id="selectedLine"></div>'
+      + '<div class="modal-footer"><div class="modal-price" id="modalPrice"></div>'
+      + '<button class="btn primary" id="modalAdd">加入购物车</button></div>'
+      + '</div></div>';
+    var mask = document.createElement('div');
+    mask.innerHTML = html;
+    document.body.appendChild(mask.firstElementChild);
+
+    var modal = document.getElementById('spuMask');
+    function refresh() {
+      var sku = matchSku(spu, modalState.selection);
+      var selText = Object.keys(modalState.selection).map(function (k) { return modalState.selection[k]; }).join('·');
+      if (sku) {
+        document.getElementById('selectedLine').textContent = '已选：' + esc(selText) + '  ' + yuan(sku.price);
+        document.getElementById('modalPrice').textContent = yuan(sku.price);
+        document.getElementById('modalAdd').disabled = false;
+      } else {
+        document.getElementById('selectedLine').textContent = '已选：' + esc(selText) + '（该组合暂无 SKU）';
+        document.getElementById('modalPrice').textContent = '--';
+        document.getElementById('modalAdd').disabled = true;
+      }
+    }
+    modal.querySelectorAll('.attr-opt').forEach(function (opt) {
+      opt.addEventListener('click', function () {
+        modal.querySelectorAll('.attr-opt[data-key="' + opt.dataset.key + '"]').forEach(function (x) { x.classList.remove('selected'); });
+        opt.classList.add('selected');
+        modalState.selection[opt.dataset.key] = opt.dataset.value;
+        refresh();
+      });
+    });
+    spu.attrKeys.forEach(function (key) { modalState.selection[key.attrName] = key.values[0].attrValue; });
+    refresh();
+
+    document.getElementById('modalAdd').addEventListener('click', function () {
+      var sku = matchSku(spu, modalState.selection);
+      if (!sku) { toast('该规格不存在'); return; }
+      addToCart(sku, spu, 1);
+      modal.remove();
+    });
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+  }
+
+  function matchSku(spu, selection) {
+    var keys = Object.keys(selection);
+    if (!keys.length) return spu.skus[0];
+    return spu.skus.filter(function (sku) {
+      return keys.every(function (k) { return sku.attributes[k] === selection[k]; });
+    })[0] || null;
+  }
+
+  /* ==================== 用户端：购物车（独立页 + 数量增减） ==================== */
+  function addToCart(sku, spu, qty) {
+    send('/api/proto/user/cart', { skuId: sku.id, qty: qty || 1 }).then(function () {
+      toast('已加入购物车：' + sku.name + ' ' + yuan(sku.price));
+      cartRefresh();
+      if (currentUserTab === 'cart') loadUserCart();
+    }).catch(function (e) { toast(e.message); });
+  }
+
+  function cartRefresh() {
+    api('/api/proto/user/cart').then(function (list) {
+      var count = list.reduce(function (s, i) { return s + i.qty; }, 0);
+      var total = list.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+      document.getElementById('cartSummary').textContent =
+        count === 0 ? '购物车是空的' : '已选 ' + count + ' 件商品，合计 ' + yuan(total);
+      document.getElementById('checkoutBtn').disabled = count === 0;
+      var badge = document.getElementById('cartBadge');
+      badge.style.display = count > 0 ? '' : 'none';
+      badge.textContent = count;
+    });
+  }
+
+  function loadUserCart() {
+    api('/api/proto/user/cart').then(function (list) {
+      var total = list.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+      var html = '<h2 class="section-title">购物车</h2>';
+      if (!list.length) {
+        html += '<div class="card empty-tip">购物车是空的——去首页挑一点好吃的吧</div>';
+      } else {
+        html += list.map(function (i) {
+          return '<div class="card cart-row">'
+            + '<div class="cart-info"><div class="dish-name">' + esc(i.spuName) + '</div>'
+            + '<div class="dish-desc">' + esc(i.skuName) + ' · ' + yuan(i.price) + '/份</div></div>'
+            + '<div class="stepper">'
+            + '<button class="step-btn" data-act="minus" data-sku="' + i.skuId + '">－</button>'
+            + '<span class="step-num">' + i.qty + '</span>'
+            + '<button class="step-btn plus" data-act="plus" data-sku="' + i.skuId + '">＋</button>'
+            + '</div>'
+            + '<div class="cart-line-total">' + yuan(i.price * i.qty) + '</div>'
+            + '</div>';
+        }).join('');
+        html += '<div class="card" style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<span>共 <b>' + list.reduce(function (s, i) { return s + i.qty; }, 0) + '</b> 件</span>'
+          + '<span>合计 <b class="dish-price" style="font-size:20px;">' + yuan(total) + '</b></span></div>';
+      }
+      document.getElementById('userCartPage').innerHTML = html;
+      bindClicks('#userCartPage', 'plus', function (btn) { changeCart(parseInt(btn.dataset.sku, 10), 1); });
+      bindClicks('#userCartPage', 'minus', function (btn) { changeCart(parseInt(btn.dataset.sku, 10), -1); });
+    });
+  }
+
+  function changeCart(skuId, delta) {
+    send('/api/proto/user/cart/change', { skuId: skuId, delta: delta }).then(function () {
+      cartRefresh();
+      loadUserCart();
+    });
+  }
+
+  document.getElementById('checkoutBtn').addEventListener('click', function () {
+    Promise.all([api('/api/proto/user/cart'), api('/api/proto/user/addresses')]).then(function (r) {
+      var list = r[0], addrs = r[1];
+      if (!list.length) { toast('购物车是空的'); return; }
+      openCheckoutModal(list, addrs);
+    });
+  });
+
+  function openCheckoutModal(list, addrs) {
+    var total = list.reduce(function (s, i) { return s + i.price * i.qty; }, 0);
+    var defAddr = addrs.filter(function (a) { return a.isDefault; })[0] || addrs[0];
+    var mask = document.createElement('div');
+    mask.innerHTML = '<div class="modal-mask" id="ckMask"><div class="modal">'
+      + '<h3>确认订单（' + esc(currentShop.name || '黄焖鸡米饭·大学城店') + '）</h3>'
+      + '<div style="max-height:180px;overflow:auto;margin-bottom:10px;">'
+      + list.map(function (i) {
+        return '<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #eee;">'
+          + '<span>' + esc(i.spuName) + '（' + esc(i.skuName) + '）× ' + i.qty + '</span>'
+          + '<b>' + yuan(i.price * i.qty) + '</b></div>';
+      }).join('') + '</div>'
+      + '<div style="margin-bottom:8px;"><b>收货地址</b><br>'
+      + '<select id="ckAddrSel" style="width:100%;padding:8px;margin-top:4px;">'
+      + addrs.map(function (a) {
+        return '<option value="' + esc(a.detail) + '"' + (defAddr && a.id === defAddr.id ? ' selected' : '') + '>'
+          + '[' + esc(a.tag) + '] ' + esc(a.receiver) + ' ' + esc(a.phone) + ' · ' + esc(a.detail)
+          + (a.isDefault ? '（默认）' : '') + '</option>';
+      }).join('')
+      + '</select>'
+      + '<input id="ckAddr" style="width:100%;padding:8px;margin-top:6px;box-sizing:border-box;" '
+      + 'value="' + esc(defAddr ? defAddr.detail : '山东省济南市历城区大学城学生公寓 6 号楼 302') + '">'
+      + '<span style="color:#bbb;font-size:12px;">地址可在「我的 → 收货地址」维护；此处可直接修改成临时地址</span></div>'
+      + '<div style="margin-bottom:8px;"><b>备注</b><br>'
+      + '<input id="ckRemark" placeholder="如：不要香菜" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+      + '<div class="modal-footer"><div class="modal-price">合计 ' + yuan(total) + '</div>'
+      + '<button class="btn primary" id="ckSubmit">提交订单（待支付）</button></div>'
+      + '</div></div>';
+    document.body.appendChild(mask.firstElementChild);
+    document.getElementById('ckAddrSel').addEventListener('change', function () {
+      document.getElementById('ckAddr').value = this.value;
+    });
+    document.getElementById('ckSubmit').addEventListener('click', function () {
+      send('/api/proto/user/orders', {
+        address: document.getElementById('ckAddr').value,
+        remark: document.getElementById('ckRemark').value
+      }).then(function (order) {
+        document.getElementById('ckMask').remove();
+        toast('下单成功：' + order.orderNo + '（待支付，库存已锁定）');
+        // 闭环跳转：切到「我的 → 我的订单」直接支付
+        switchUserTab('mine');
+      }).catch(function (e) { toast(e.message); });
+    });
+    document.getElementById('ckMask').addEventListener('click', function (e) {
+      if (e.target.id === 'ckMask') e.target.remove();
+    });
+  }
+
+  /* —— 我的：个人信息 + 我的订单 + 收货地址 —— */
+  function loadMine() {
+    document.getElementById('userMinePage').innerHTML =
+      '<div class="card mine-head"><div class="avatar">🧑</div>'
+      + '<div><div style="font-size:18px;font-weight:bold;">张三</div>'
+      + '<div style="color:#999;font-size:12px;margin-top:4px;">账号 zhangsan · 138****0001</div></div></div>'
+      + '<h2 class="section-title">我的订单</h2><div id="mineOrders"></div>'
+      + '<h2 class="section-title">收货地址'
+      + '<button class="btn plain" id="addrAddBtn" style="margin-left:12px;">+ 新增地址</button></h2>'
+      + '<div id="addrList"></div>';
+    document.getElementById('addrAddBtn').addEventListener('click', openAddrModal);
+    loadUserOrders();
+    loadAddresses();
+  }
+
+  function loadUserOrders() {
+    api('/api/proto/user/orders').then(function (list) {
+      document.getElementById('mineOrders').innerHTML = list.length ? list.map(function (o) {
+        var actions = '';
+        if (o.statusText === '待支付') {
+          actions = '<button class="btn primary" data-act="pay" data-no="' + esc(o.orderNo) + '">去支付</button>'
+            + '<button class="btn plain" data-act="cancel" data-no="' + esc(o.orderNo) + '">取消订单</button>';
+        }
+        return '<div class="card order-card"><div class="order-head"><b>' + esc(o.storeName) + '</b>'
+          + orderTag(o.statusText) + '</div>'
+          + '<div class="order-body">' + o.items.map(function (it) {
+            return esc(it.spuName) + '（' + esc(it.skuName) + '）× ' + it.qty;
+          }).join('<br>')
+          + '<br>实付 <b class="dish-price">' + yuan(o.payAmount) + '</b>'
+          + '<br>地址：' + esc(o.addressSnapshot)
+          + '<br>下单时间：' + esc(o.createTime)
+          + (o.remark ? ' · 备注：' + esc(o.remark) : '')
+          + '<br><span style="color:#bbb;font-size:12px;">订单号 ' + esc(o.orderNo) + '</span></div>'
+          + '<div class="order-actions">' + actions + '</div></div>';
+      }).join('') : '<div class="card empty-tip">还没有订单</div>';
+      bindClicks('#mineOrders', 'pay', function (btn) {
+        send('/api/proto/user/orders/' + btn.dataset.no + '/pay').then(function (pay) {
+          toast('支付成功，流水号 ' + pay.payNo + '（等商家接单）');
+          loadUserOrders();
+        }).catch(function (e) { toast(e.message); });
+      });
+      bindClicks('#mineOrders', 'cancel', function (btn) {
+        send('/api/proto/user/orders/' + btn.dataset.no + '/cancel').then(function () {
+          toast('已取消，锁定库存已释放');
+          loadUserOrders();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+  }
+
+  function loadAddresses() {
+    api('/api/proto/user/addresses').then(function (list) {
+      document.getElementById('addrList').innerHTML = list.length ? list.map(function (a) {
+        return '<div class="card addr-card">'
+          + '<div class="addr-line1"><span class="tag ' + (a.isDefault ? 'yellow' : 'gray') + '">' + esc(a.tag) + '</span>'
+          + '<b>' + esc(a.receiver) + '</b> <span style="color:#999;">' + esc(a.phone) + '</span>'
+          + (a.isDefault ? '<span class="tag green">默认</span>' : '') + '</div>'
+          + '<div class="addr-detail">' + esc(a.detail) + '</div>'
+          + '<div class="addr-actions">'
+          + (a.isDefault ? '' : '<button class="btn plain" data-act="addr-def" data-id="' + a.id + '">设为默认</button>')
+          + '<button class="btn danger" data-act="addr-del" data-id="' + a.id + '">删除</button>'
+          + '</div></div>';
+      }).join('') : '<div class="card empty-tip">还没有收货地址</div>';
+      bindClicks('#addrList', 'addr-def', function (btn) {
+        send('/api/proto/user/addresses/' + btn.dataset.id + '/default', {}).then(function () {
+          toast('已设为默认地址'); loadAddresses();
+        });
+      });
+      bindClicks('#addrList', 'addr-del', function (btn) {
+        send('/api/proto/user/addresses/' + btn.dataset.id + '/delete', {}).then(function () {
+          toast('已删除'); loadAddresses();
+        });
+      });
+    });
+  }
+
+  function openAddrModal() {
+    var mask = document.createElement('div');
+    mask.innerHTML = '<div class="modal-mask" id="addrMask"><div class="modal">'
+      + '<h3>新增收货地址</h3>'
+      + '<div style="margin-bottom:8px;">标签<br><input id="adTag" placeholder="家 / 公司 / 学校" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+      + '<div style="margin-bottom:8px;">收货人<br><input id="adReceiver" placeholder="姓名" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+      + '<div style="margin-bottom:8px;">电话<br><input id="adPhone" placeholder="手机号" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+      + '<div style="margin-bottom:8px;">详细地址<br><input id="adDetail" placeholder="省市区 + 楼栋门牌" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+      + '<div class="modal-footer"><div></div><button class="btn primary" id="adOk">保存</button></div>'
+      + '</div></div>';
+    document.body.appendChild(mask.firstElementChild);
+    document.getElementById('adOk').addEventListener('click', function () {
+      send('/api/proto/user/addresses', {
+        tag: document.getElementById('adTag').value,
+        receiver: document.getElementById('adReceiver').value,
+        phone: document.getElementById('adPhone').value,
+        detail: document.getElementById('adDetail').value
+      }).then(function () {
+        toast('地址已保存');
+        document.getElementById('addrMask').remove();
+        loadAddresses();
+      }).catch(function (e) { toast(e.message); });
+    });
+    document.getElementById('addrMask').addEventListener('click', function (e) {
+      if (e.target.id === 'addrMask') e.target.remove();
+    });
+  }
+
+  /* ==================== 商家端：子 Tab（看板 / 订单 / 商品管理） ==================== */
+  var merchantTabEls = document.querySelectorAll('[data-mtab]');
+  merchantTabEls.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      merchantTabEls.forEach(function (t) { t.classList.toggle('active', t === tab); });
+      var which = tab.dataset.mtab;
+      document.getElementById('mDash').style.display = which === 'dash' ? '' : 'none';
+      document.getElementById('mOrders').style.display = which === 'orders' ? '' : 'none';
+      document.getElementById('mMenu').style.display = which === 'menu' ? '' : 'none';
+    });
+  });
+
+  function loadMerchant() {
+    api('/api/proto/merchant/dashboard').then(function (d) {
+      document.getElementById('merchantStats').innerHTML =
+        statCard(d.pendingAccept, '待接单', true) + statCard(d.cooking, '制作中')
+        + statCard(d.delivering, '配送中') + statCard(yuan(d.todayAmount), '今日营业额（实收）');
+    });
+    loadMerchantOrders();
+    loadMerchantMenu();
+  }
+
+  function loadMerchantOrders() {
+    api('/api/proto/merchant/orders').then(function (list) {
+      document.getElementById('merchantOrders').innerHTML = list.length ? list.map(function (o) {
+        var actions = '';
+        if (o.statusText === '待接单') {
+          actions = '<button class="btn primary" data-act="accept" data-no="' + esc(o.orderNo) + '">接单（开始制作）</button>';
+        } else if (o.statusText === '制作中') {
+          actions = '<button class="btn success" data-act="ready" data-no="' + esc(o.orderNo) + '">出餐完成（进抢单大厅）</button>';
+        }
+        return '<div class="card order-card"><div class="order-head"><b>订单 ' + esc(o.orderNo) + '</b>'
+          + orderTag(o.statusText) + '</div>'
+          + '<div class="order-body">' + o.items.map(function (it) {
+            return esc(it.skuName) + ' × ' + it.qty;
+          }).join('，')
+          + ' · 实付 <b class="dish-price">' + yuan(o.payAmount) + '</b>'
+          + '<br>收货：' + esc(o.addressSnapshot)
+          + (o.remark ? '<br><span style="color:#C00000;">备注 ' + esc(o.remark) + '</span>' : '')
+          + '<br><span style="color:#bbb;font-size:12px;">下单 ' + esc(o.createTime) + '</span></div>'
+          + '<div class="order-actions">' + actions + '</div></div>';
+      }).join('') : '<div class="card empty-tip">暂无订单——用户端下单后会出现</div>';
+      bindClicks('#merchantOrders', 'accept', function (btn) {
+        send('/api/proto/merchant/orders/' + btn.dataset.no + '/accept').then(function () {
+          toast('已接单，开始制作'); loadMerchant();
+        }).catch(function (e) { toast(e.message); });
+      });
+      bindClicks('#merchantOrders', 'ready', function (btn) {
+        send('/api/proto/merchant/orders/' + btn.dataset.no + '/ready').then(function () {
+          toast('已出餐，等待骑手抢单'); loadMerchant();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+  }
+
+  function loadMerchantMenu() {
+    api('/api/proto/merchant/menu').then(function (menu) {
+      document.getElementById('merchantMenu').innerHTML = menu.categories.map(function (c) {
+        return '<div class="card" style="margin-bottom:12px;"><div style="font-weight:700;padding:8px 12px;background:#FFF7DF;">分类：' + esc(c.name) + '</div>'
+          + c.spus.map(function (spu) {
+            return '<div style="padding:10px 12px;border-top:1px solid #f0f0f0;">'
+              + '<div><b>' + esc(spu.name) + '</b> <span style="color:#999;font-size:12px;">SPU #' + spu.id + ' · ' + esc(spu.description) + '</span></div>'
+              + '<table class="proto-table"><tr><th>SKU</th><th>规格组合（sku_attr_relation）</th><th>价格</th><th>stock</th><th>locked_stock</th><th>月售</th></tr>'
+              + (spu.skus.length ? spu.skus.map(function (k) {
+                var attrs = Object.keys(k.attributes).map(function (a) { return a + '=' + k.attributes[a]; }).join(' + ') || '（无规格）';
+                return '<tr><td>' + esc(k.name) + '</td><td>' + esc(attrs) + '</td><td>' + yuan(k.price)
+                  + '</td><td>' + k.stock + '</td><td>' + k.lockedStock + '</td><td>' + k.sales + '</td></tr>';
+              }).join('') : '<tr><td colspan="6" style="color:#999;">该 SPU 还没有 SKU，点右上角「新增 SKU」补上才能卖</td></tr>')
+              + '</table></div>';
+          }).join('') + '</div>';
+      }).join('') || '<div class="card">菜单为空</div>';
+    });
+  }
+
+  /* —— 新增 SPU —— */
+  document.getElementById('addSpuBtn').addEventListener('click', function () {
+    api('/api/proto/merchant/menu').then(function (menu) {
+      var cats = menu.categories.map(function (c) { return c.name; });
+      var mask = document.createElement('div');
+      mask.innerHTML = '<div class="modal-mask" id="spuAddMask"><div class="modal">'
+        + '<h3>新增 SPU（商品主体）</h3>'
+        + '<p style="color:#999;font-size:12px;">SPU 只挂名称/分类/描述；可卖的规格由 SKU 决定——先有商品，再有规格。</p>'
+        + '<div style="margin-bottom:8px;">分类<br><input id="spuCat" list="catList" placeholder="如：招牌推荐" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;">'
+        + '<datalist id="catList">' + cats.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>'
+        + '<div style="margin-bottom:8px;">商品名称<br><input id="spuName" placeholder="如：藤椒鸡腿饭" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+        + '<div style="margin-bottom:8px;">描述<br><input id="spuDesc" placeholder="一句话卖点" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+        + '<div class="modal-footer"><div></div><button class="btn primary" id="spuAddOk">保存 SPU</button></div>'
+        + '</div></div>';
+      document.body.appendChild(mask.firstElementChild);
+      document.getElementById('spuAddOk').addEventListener('click', function () {
+        send('/api/proto/merchant/spus', {
+          categoryName: document.getElementById('spuCat').value,
+          name: document.getElementById('spuName').value,
+          description: document.getElementById('spuDesc').value
+        }).then(function (spu) {
+          toast('SPU 已上架：' + spu.name + '（还没有 SKU，继续新增 SKU 才能售卖）');
+          document.getElementById('spuAddMask').remove();
+          loadMerchantMenu();
+        }).catch(function (e) { toast(e.message); });
+      });
+      document.getElementById('spuAddMask').addEventListener('click', function (e) {
+        if (e.target.id === 'spuAddMask') e.target.remove();
+      });
+    });
+  });
+
+  /* —— 新增 SKU —— */
+  document.getElementById('addSkuBtn').addEventListener('click', function () {
+    api('/api/proto/merchant/menu').then(function (menu) {
+      var spus = [];
+      menu.categories.forEach(function (c) {
+        c.spus.forEach(function (s) { spus.push(s); });
+      });
+      if (!spus.length) { toast('请先新增 SPU'); return; }
+      var mask = document.createElement('div');
+      mask.innerHTML = '<div class="modal-mask" id="skuAddMask"><div class="modal">'
+        + '<h3>新增 SKU（可卖规格）</h3>'
+        + '<div style="margin-bottom:8px;">所属 SPU<br><select id="skuSpu" style="width:100%;padding:8px;margin-top:4px;">'
+        + spus.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('')
+        + '</select></div>'
+        + '<div style="margin-bottom:8px;">SKU 名称<br><input id="skuName" placeholder="如：藤椒·大份" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+        + '<div style="display:flex;gap:8px;margin-bottom:8px;">'
+        + '<div style="flex:1;">价格（元）<br><input id="skuPrice" type="number" min="0.01" step="0.01" placeholder="26" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>'
+        + '<div style="flex:1;">库存 stock<br><input id="skuStock" type="number" min="0" value="100" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div></div>'
+        + '<div style="margin-bottom:8px;"><b>规格组合</b>（属性键=值，落 attr_key / attr_value / sku_attr_relation）'
+        + '<div id="attrRows" style="margin-top:6px;"></div>'
+        + '<button class="btn plain" id="attrAddRow" style="margin-top:6px;">+ 加一行属性</button></div>'
+        + '<div class="modal-footer"><div></div><button class="btn primary" id="skuAddOk">保存 SKU</button></div>'
+        + '</div></div>';
+      document.body.appendChild(mask.firstElementChild);
+
+      function addAttrRow() {
+        var row = document.createElement('div');
+        row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+        row.innerHTML = '<input class="aKey" placeholder="键，如：辣度" style="flex:1;padding:8px;">'
+          + '<input class="aVal" placeholder="值，如：微辣" style="flex:1;padding:8px;">';
+        document.getElementById('attrRows').appendChild(row);
+      }
+      addAttrRow();
+      document.getElementById('attrAddRow').addEventListener('click', addAttrRow);
+
+      document.getElementById('skuAddOk').addEventListener('click', function () {
+        var attrs = {};
+        document.querySelectorAll('#attrRows .aKey').forEach(function (k, i) {
+          var v = document.querySelectorAll('#attrRows .aVal')[i].value;
+          if (k.value && v) attrs[k.value.trim()] = v.trim();
+        });
+        send('/api/proto/merchant/skus', {
+          spuId: parseInt(document.getElementById('skuSpu').value, 10),
+          name: document.getElementById('skuName').value,
+          priceFen: Math.round(parseFloat(document.getElementById('skuPrice').value || '0') * 100),
+          stock: parseInt(document.getElementById('skuStock').value || '0', 10),
+          attrs: attrs
+        }).then(function (sku) {
+          toast('SKU 已生成：' + sku.name + '（价格已按「分」入库）');
+          document.getElementById('skuAddMask').remove();
+          loadMerchantMenu();
+        }).catch(function (e) { toast(e.message); });
+      });
+      document.getElementById('skuAddMask').addEventListener('click', function (e) {
+        if (e.target.id === 'skuAddMask') e.target.remove();
+      });
+    });
+  });
+
+  /* ==================== 骑手端：子 Tab（抢单大厅 / 进行中 / 收入） ==================== */
+  var riderTabEls = document.querySelectorAll('[data-rtab]');
+  riderTabEls.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      riderTabEls.forEach(function (t) { t.classList.toggle('active', t === tab); });
+      var which = tab.dataset.rtab;
+      document.getElementById('rGrab').style.display = which === 'grab' ? '' : 'none';
+      document.getElementById('rDeliver').style.display = which === 'deliver' ? '' : 'none';
+      document.getElementById('rIncome').style.display = which === 'income' ? '' : 'none';
+    });
+  });
+
+  function loadRider() {
+    api('/api/proto/rider/grab').then(function (list) {
+      document.getElementById('riderGrab').innerHTML = list.length ? list.map(function (g) {
+        return '<div class="card grab-card"><div class="order-no">订单号 ' + esc(g.orderNo) + '</div>'
+          + '<div class="route"><span class="dot-pick">取</span> ' + esc(g.pickupAddress) + '（' + esc(g.storeName) + '）<br>'
+          + '<span class="dot-recv">送</span> ' + esc(g.receiveAddress) + '</div>'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<span style="color:#999;">距离 ' + g.distanceKm.toFixed(1) + ' km</span>'
+          + '<button class="btn primary" data-act="grab" data-no="' + esc(g.orderNo) + '">抢单</button></div></div>';
+      }).join('') : '<div class="card empty-tip">暂无待抢订单——用户下单 → 商家出餐后，单子会出现在这里</div>';
+      bindClicks('#riderGrab', 'grab', function (btn) {
+        send('/api/proto/rider/grab/' + btn.dataset.no).then(function (d) {
+          toast('抢单成功！配送单 ' + d.deliveryNo + '，配送费 ' + yuan(d.deliveryFee));
+          loadRider();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+    api('/api/proto/rider/delivering').then(function (list) {
+      document.getElementById('riderDelivering').innerHTML = list.length ? list.map(function (d) {
+        return '<div class="card order-card"><div class="order-head"><b>订单 ' + esc(d.orderNo) + '</b>'
+          + '<span class="tag blue">配送中</span></div>'
+          + '<div class="route"><span class="dot-pick">取</span> ' + esc(d.pickupAddress) + '（' + esc(d.storeName) + '）<br>'
+          + '<span class="dot-recv">送</span> ' + esc(d.receiveAddress) + '</div>'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">'
+          + '<span class="grab-fee">配送费 ' + yuan(d.deliveryFee) + '</span>'
+          + '<button class="btn success" data-act="arrive" data-no="' + esc(d.deliveryNo) + '">确认送达</button></div></div>';
+      }).join('') : '<div class="card empty-tip">暂无进行中的配送——去抢单大厅接一单</div>';
+      bindClicks('#riderDelivering', 'arrive', function (btn) {
+        send('/api/proto/rider/deliveries/' + btn.dataset.no + '/finish').then(function () {
+          toast('已送达！订单完成，配送费已入账');
+          loadRider();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+    loadRiderIncome();
+  }
+
+  function loadRiderIncome() {
+    api('/api/proto/rider/income').then(function (i) {
+      document.getElementById('riderIncome').innerHTML =
+        statCard(yuan(i.todayIncome), '今日收入（已完成配送费）', true)
+        + statCard(i.todayOrders, '今日完成单量')
+        + statCard(i.deliveringCount, '手中配送中');
+    });
+    api('/api/proto/rider/completed').then(function (list) {
+      document.getElementById('riderCompleted').innerHTML =
+        '<tr><th>配送单号</th><th>订单号</th><th>商家</th><th>送达地址</th><th>配送费</th><th>送达时间</th></tr>'
+        + (list.length ? list.map(function (d) {
+          return '<tr><td>' + esc(d.deliveryNo) + '</td><td>' + esc(d.orderNo) + '</td><td>' + esc(d.storeName) + '</td>'
+            + '<td>' + esc(d.receiveAddress) + '</td><td><b class="dish-price">' + yuan(d.deliveryFee) + '</b></td>'
+            + '<td>' + esc(d.finishTime) + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" style="color:#999;">还没有完成的配送——抢单并送达后，收入会在这里逐条入账</td></tr>');
+    });
+  }
+
+  /* ==================== 平台运营：子 Tab（看板 / 商家 / 平台订单 / 用户 / 骑手） ==================== */
+  var opsTabEls = document.querySelectorAll('[data-otab]');
+  opsTabEls.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      opsTabEls.forEach(function (t) { t.classList.toggle('active', t === tab); });
+      var which = tab.dataset.otab;
+      ['dash', 'merchant', 'orders', 'user', 'rider'].forEach(function (k) {
+        document.getElementById('o' + k.charAt(0).toUpperCase() + k.slice(1)).style.display = which === k ? '' : 'none';
+      });
+    });
+  });
+
+  function loadOps() {
+    api('/api/proto/ops/dashboard').then(function (d) {
+      document.getElementById('opsStats').innerHTML =
+        statCard(d.todayOrders, '订单总数', true) + statCard('¥' + (d.todayGmv / 100).toFixed(2), '平台 GMV（已支付口径）')
+        + statCard(d.merchantCount, '入驻商家（已通过）') + statCard(d.pendingAudit, '待审核商家', d.pendingAudit > 0)
+        + statCard(d.userCount, '注册用户') + statCard(d.deliveringCount, '配送中单量');
+    });
+    api('/api/proto/ops/merchants/audit').then(function (list) {
+      list = list.slice().sort(function (a, b) {
+        return (a.auditStatus === '待审核' ? 0 : 1) - (b.auditStatus === '待审核' ? 0 : 1);
+      });
+      document.getElementById('opsAuditTable').innerHTML =
+        '<tr><th>商家编号</th><th>门店名称</th><th>地址</th><th>状态</th><th>审核状态</th><th>操作</th></tr>'
+        + list.map(function (m) {
+          var actions = m.auditStatus === '待审核'
+            ? '<button class="btn success" data-act="通过" data-id="' + m.id + '">通过</button> '
+            + '<button class="btn danger" data-act="驳回" data-id="' + m.id + '">驳回</button>'
+            : '<span style="color:#bbb;">已处理</span>';
+          return '<tr><td>' + esc(m.merchantNo) + '</td><td>' + esc(m.storeName) + '</td><td>' + esc(m.address) + '</td>'
+            + '<td>' + esc(m.statusText) + '</td>'
+            + '<td><span class="tag ' + (m.auditStatus === '通过' ? 'green' : (m.auditStatus === '驳回' ? 'red' : 'yellow')) + '">' + esc(m.auditStatus) + '</span></td>'
+            + '<td style="white-space:nowrap;">' + actions + '</td></tr>';
+        }).join('');
+      bindClicks('#opsAuditTable', '通过', function (btn) {
+        send('/api/proto/ops/merchants/' + btn.dataset.id + '/audit/true').then(function () {
+          toast('审核通过！用户端现在能看到这家店了'); loadOps();
+        }).catch(function (e) { toast(e.message); });
+      });
+      bindClicks('#opsAuditTable', '驳回', function (btn) {
+        send('/api/proto/ops/merchants/' + btn.dataset.id + '/audit/false').then(function () {
+          toast('已驳回，用户端不可见'); loadOps();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+    api('/api/proto/ops/orders').then(function (list) {
+      document.getElementById('opsOrderTable').innerHTML =
+        '<tr><th>订单号</th><th>商家</th><th>用户</th><th>实付</th><th>状态</th><th>收货地址</th><th>下单时间</th></tr>'
+        + (list.length ? list.map(function (o) {
+          return '<tr><td>' + esc(o.orderNo) + '</td><td>' + esc(o.storeName) + '</td><td>' + esc(o.userName) + '</td>'
+            + '<td>' + yuan(o.payAmount) + '</td>'
+            + '<td>' + orderTag(o.statusText) + '</td>'
+            + '<td>' + esc(o.addressSnapshot) + '</td><td>' + esc(o.createTime) + '</td></tr>';
+        }).join('') : '<tr><td colspan="7" style="color:#999;">暂无订单</td></tr>');
+    });
+    api('/api/proto/ops/users').then(function (list) {
+      document.getElementById('opsUserTable').innerHTML =
+        '<tr><th>ID</th><th>用户名</th><th>昵称</th><th>手机号</th><th>状态</th><th>操作</th></tr>'
+        + list.map(function (u) {
+          return '<tr><td>' + u.id + '</td><td>' + esc(u.username) + '</td><td>' + esc(u.nickname) + '</td>'
+            + '<td>' + esc(u.phone) + '</td>'
+            + '<td><span class="tag ' + (u.enabled ? 'green' : 'red') + '">' + (u.enabled ? '正常' : '禁用') + '</span></td>'
+            + '<td><button class="btn plain" data-act="user-toggle" data-id="' + u.id + '">' + (u.enabled ? '禁用' : '启用') + '</button></td></tr>';
+        }).join('');
+      bindClicks('#opsUserTable', 'user-toggle', function (btn) {
+        send('/api/proto/ops/users/' + btn.dataset.id + '/toggle').then(function () {
+          toast('已更新用户状态'); loadOps();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+    api('/api/proto/ops/riders').then(function (list) {
+      document.getElementById('opsRiderTable').innerHTML =
+        '<tr><th>ID</th><th>骑手</th><th>电话</th><th>状态</th><th>累计完成</th><th>累计收入</th><th>操作</th></tr>'
+        + list.map(function (r) {
+          return '<tr><td>' + r.id + '</td><td>' + esc(r.riderName) + '</td><td>' + esc(r.phone) + '</td>'
+            + '<td><span class="tag ' + (r.statusText.indexOf('配送中') === 0 ? 'blue' : (r.enabled ? 'green' : 'red')) + '">' + esc(r.statusText) + '</span></td>'
+            + '<td>' + r.completedOrders + ' 单</td><td>' + r.incomeText + '</td>'
+            + '<td><button class="btn plain" data-act="rider-toggle" data-id="' + r.id + '">' + (r.enabled ? '禁用' : '启用') + '</button></td></tr>';
+        }).join('');
+      bindClicks('#opsRiderTable', 'rider-toggle', function (btn) {
+        send('/api/proto/ops/riders/' + btn.dataset.id + '/toggle').then(function () {
+          toast('已更新骑手状态'); loadOps();
+        }).catch(function (e) { toast(e.message); });
+      });
+    });
+  }
+
+  /* 初始：未登录跳登录页，已登录进用户端首页 */
+  if (!localStorage.getItem('protoToken')) {
+    location.href = 'login.html';
+  } else {
+    switchTab('user');   // 初始化：切到用户端，同时让底部 Tab 栏显示出来
+  }
+</script>
+</body>
+</html>

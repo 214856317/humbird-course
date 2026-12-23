@@ -1,0 +1,68 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: humbird-single
+  servlet:
+    multipart:
+      max-file-size: 5MB        # 与 OssStorageService 的 MAX_SIZE 一致；Boot 默认 1MB 会在容器解析阶段先拒
+      max-request-size: 6MB     # 略大于单文件上限，容纳 multipart 表单其他字段
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/humbird?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
+    hikari:
+      maximum-pool-size: 20          # 01-10 压测课会现场调整这个参数
+      connection-timeout: 3000
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+humbird:
+  jwt:
+    secret: humbird-course-jwt-secret-key-change-in-production   # HMAC-SHA256 至少 32 字节
+    access-ttl-minutes: 120    # accessToken 2 小时
+    refresh-ttl-days: 7        # refreshToken 7 天
+  oss:                         # 对象存储（S3 协议；本地 RustFS，生产换云 OSS 只改这一段）
+    endpoint: http://localhost:9000
+    region: us-east-1          # S3 协议必填占位，RustFS/MinIO 不校验
+    access-key: minio          # 与 docker-compose.yml 的 RUSTFS_ACCESS_KEY 一致
+    secret-key: minio123       # 与 docker-compose.yml 的 RUSTFS_SECRET_KEY 一致
+    bucket: humbird
+    public-url: http://localhost:9000/humbird   # 拼访问 URL 用（私有桶生产换预签名）
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl   # 建表/调 SQL 课时打开，压测时注意关闭
+  global-config:
+    banner: false
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level [traceId=%X{traceId}] %logger{36} - %msg%n"
+  level:
+    com.humbird.single.order.mapper: debug
+
+
+
+pay:                                 # 模拟支付网关（生产换真实网关只动这一段 + MockPayGateway）
+  merchant-key: humbird-course-pay-secret-key-32bytes   # 商户密钥：生产进配置中心/KMS，绝不入代码库
+  notify-url: http://localhost:8080/api/pay/notify      # 回调地址（模拟网关自调用，走真实 HTTP）
+
+
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: humbird-order-producer
+
+order:
+  close-delay-level: 14    # RocketMQ 延迟档位：14 = 10 分钟；演示改 2（5 秒）
+  close-timeout-minutes: 10         # 兜底轮询的超时判定阈值（分钟），与档位保持一致；演示改 1
+  close-scan-batch: 100              # 兜底轮询单批上限

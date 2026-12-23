@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - 蜂鸟生活</title>
+  <link rel="stylesheet" href="css/proto.css">
+</head>
+<body>
+<div class="login-page">
+  <div class="card login-card">
+    <div class="login-logo">
+      <div class="bird">🐦</div>
+      <div class="name">蜂鸟生活</div>
+      <div class="slogan">本地生活外卖平台实战课程 · 四端原型</div>
+    </div>
+    <div class="form-item">
+      <label>账号</label>
+      <input id="username" type="text" placeholder="请输入账号" autocomplete="username">
+    </div>
+    <div class="form-item">
+      <label>密码</label>
+      <input id="password" type="password" placeholder="请输入密码" autocomplete="current-password">
+    </div>
+    <div class="login-error" id="loginError"></div>
+    <button class="btn-login" id="loginBtn">登 录</button>
+    <div class="login-tip">超级账号：admin / admin123（原型演示）</div>
+  </div>
+</div>
+<script src="js/proto.js"></script>
+<script>
+  document.getElementById('loginBtn').addEventListener('click', doLogin);
+  document.getElementById('password').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') doLogin();
+  });
+
+  function doLogin() {
+    var username = document.getElementById('username').value.trim();
+    var password = document.getElementById('password').value;
+    document.getElementById('loginError').textContent = '';
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: username, password: password })
+    }).then(function (res) { return res.json(); }).then(function (r) {
+      if (r.code !== 0) {
+        document.getElementById('loginError').textContent = r.message || '登录失败';
+        return;
+      }
+      localStorage.setItem('protoToken', r.data.token);
+      localStorage.setItem('protoDisplayName', r.data.displayName);
+      location.href = 'shell.html';
+    }).catch(function () {
+      document.getElementById('loginError').textContent = '网络异常，请重试';
+    });
+  }
+</script>
+</body>
+</html>

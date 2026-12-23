@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜂鸟生活 · 四端工作台</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .tabs { display: flex; gap: 6px; margin-left: 10px; }
+    .tabs div { padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; color: #ccc; }
+    .tabs div.active { background: #ffd161; color: #333; font-weight: bold; }
+    .subtabs { display: flex; gap: 4px; margin: 14px 0 10px; }
+    .subtabs div { padding: 6px 12px; border-radius: 8px; background: #eee; cursor: pointer; font-size: 13px; color: #555; }
+    .subtabs div.active { background: #ffd161; color: #333; font-weight: bold; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: #fff; border-radius: 10px; padding: 14px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+    .stat .num { font-size: 24px; font-weight: bold; color: #e0a400; }
+    .stat .lbl { font-size: 12px; color: #999; margin-top: 4px; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 14px 16px 40px; }
+    .user-wrap { max-width: 520px; margin: 0 auto; }
+    .banner { background: linear-gradient(120deg, #ffd161, #ffb340); padding: 16px 20px; font-size: 15px; font-weight: bold; border-radius: 12px; margin-bottom: 12px; }
+    .shop { background: #fff; border-radius: 12px; padding: 14px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 10px; }
+    .shop .addr { color: #999; font-size: 12px; margin-top: 4px; }
+    .menu-layout { display: flex; min-height: 50vh; background: #fff; border-radius: 12px; overflow: hidden; }
+    .menu-side { width: 96px; background: #f6f6f7; }
+    .menu-side div { padding: 14px 10px; font-size: 13px; color: #666; cursor: pointer; border-left: 3px solid transparent; }
+    .menu-side div.active { background: #fff; color: #222; font-weight: bold; border-color: #ffd161; }
+    .menu-main { flex: 1; padding: 4px 14px 14px; }
+    .spu-block h4 { margin: 14px 0 6px; font-size: 14px; }
+    .sku-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px dashed #f0f0f0; font-size: 13px; }
+    .sku-row .nm { flex: 1; }
+    .sku-row .pr { color: #d33; font-weight: bold; margin: 0 10px; }
+    .sku-row .sales { color: #bbb; font-size: 11px; margin-right: 8px; }
+    .spec-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 99; }
+    .spec-panel { background: #fff; border-radius: 12px; width: 320px; max-height: 70vh; overflow: auto; padding: 16px; }
+    .spec-panel h4 { margin: 0 0 10px; }
+    .spec-chip { display: inline-block; margin: 4px 6px 4px 0; padding: 6px 12px; border: 1px solid #ddd; border-radius: 16px; font-size: 13px; cursor: pointer; }
+    .spec-chip:hover { border-color: #ffd161; background: #fff8e6; }
+    .spec-chip.on { border-color: #ffd161; background: #fff3cd; color: #b8860b; font-weight: bold; }
+    .spec-chip.off { color: #bbb; border-color: #eee; cursor: not-allowed; text-decoration: line-through; }
+    .cart-line { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px dashed #eee; font-size: 13px; gap: 8px; }
+    .cart-line .nm { flex: 1; }
+    .qty button { width: 22px; height: 22px; border: 1px solid #ddd; background: #fff; border-radius: 6px; cursor: pointer; }
+    .qty span { margin: 0 8px; }
+    .order-card { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+    .order-card .st { float: right; color: #e0a400; }
+    .order-card .amt { color: #d33; font-weight: bold; }
+    .order-card .items { color: #999; font-size: 12px; margin: 6px 0; }
+    .bottomnav { display: flex; gap: 4px; margin: 0 0 12px; }
+    .bottomnav div { padding: 6px 14px; border-radius: 8px; background: #fff; cursor: pointer; font-size: 13px; color: #666; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .bottomnav div.active { background: #ffd161; color: #333; font-weight: bold; }
+    select.addr-sel, input.remark-in, .inline-in { padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; margin-bottom: 8px; width: 100%; }
+    .deny { color: #d33; font-size: 13px; padding: 20px; text-align: center; }
+    .grab-card { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+    .grab-card .route { color: #666; font-size: 12px; margin: 6px 0; }
+  </style>
+</head>
+<body>
+<div class="topnav">
+  <div class="logo">🐦 蜂鸟生活</div>
+  <div class="tabs" id="tabs">
+    <div data-tab="user" class="active">用户端</div>
+    <div data-tab="merchant">商家端</div>
+    <div data-tab="rider">骑手端</div>
+    <div data-tab="admin">平台运营</div>
+  </div>
+  <span class="who" id="who"></span>
+  <div class="logout" onclick="logout()">退出</div>
+</div>
+
+<div class="wrap" id="app">
+  <!-- ================= 用户端 ================= -->
+  <div id="sec-user" class="user-wrap">
+    <div class="bottomnav">
+      <div data-nav="home" class="active">🏠 首页</div>
+      <div data-nav="cart">🛒 购物车</div>
+      <div data-nav="mine">👤 我的</div>
+    </div>
+    <div id="userBox"></div>
+  </div>
+
+  <!-- ================= 商家端 ================= -->
+  <div id="sec-merchant" style="display:none;">
+    <div class="subtabs">
+      <div data-mtab="dash" class="active">订单看板</div>
+      <div data-mtab="orders">订单处理</div>
+      <div data-mtab="menu">商品管理</div>
+    </div>
+    <div class="card kv" id="storeSwitch" style="display:none;">
+      门店：<select id="storeSel" onchange="switchStore(this.value)"></select>
+      <span style="color:#bbb;font-size:12px;">　该账号绑定多家门店，切换后看板/订单/商品都指向所选门店</span>
+    </div>
+    <div id="merchantBox"></div>
+  </div>
+
+  <!-- ================= 骑手端 ================= -->
+  <div id="sec-rider" style="display:none;">
+    <div class="subtabs">
+      <div data-rtab="pool" class="active">抢单大厅</div>
+      <div data-rtab="doing">进行中</div>
+      <div data-rtab="income">我的收入</div>
+    </div>
+    <div id="riderBox"></div>
+  </div>
+
+  <!-- ================= 平台运营 ================= -->
+  <div id="sec-admin" style="display:none;">
+    <div class="subtabs">
+      <div data-atab="dash" class="active">平台看板</div>
+      <div data-atab="merchant">商家管理</div>
+      <div data-atab="user">用户管理</div>
+      <div data-atab="rider">骑手管理</div>
+      <div data-atab="orders">平台订单</div>
+    </div>
+    <div id="adminBox"></div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+  const STATUS_TXT = { 0: '待支付', 1: '已支付', 2: '商家接单', 3: '配送中', 4: '已完成', 5: '已取消', 6: '退款中', 7: '已退款', 8: '已出餐·待取餐' };
+  const M_STATUS_TXT = { 0: '待审核', 1: '营业中', 2: '休息', 3: '已停业' };
+  const AUDIT_TXT = { 0: '待审核', 1: '已通过', 2: '已驳回' };
+  const yuan = f => (f / 100).toFixed(2);
+  /* 默认门店图：内联 SVG 占位，无 logo（或 URL 失效）时兜底，不发额外请求 */
+  const DEFAULT_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56"><rect width="56" height="56" rx="10" fill="#eef1f5"/><text x="28" y="37" font-size="26" text-anchor="middle">🏪</text></svg>');
+  const id = JSON.parse(localStorage.getItem('identity') || 'null');
+  if (!id) { location.href = '/index.html'; }
+  const USER_ID = id.userId;
+
+  document.getElementById('who').textContent = (id.nickname || id.username) + '（' + id.roles.join('/') + '）';
+
+  /* 顶部切端：权限不做前端限制，进哪个端由后端 @RequireRole 裁决（1003 在页面内提示） */
+  document.querySelectorAll('#tabs div').forEach(d => d.onclick = () => showTab(d.dataset.tab));
+  function showTab(t) {
+    document.querySelectorAll('#tabs div').forEach(x => x.className = x.dataset.tab === t ? 'active' : '');
+    ['user', 'merchant', 'rider', 'admin'].forEach(s =>
+      document.getElementById('sec-' + s).style.display = s === t ? 'block' : 'none');
+    ({ user: initUser, merchant: initMerchant, rider: initRider, admin: initAdmin })[t]();
+  }
+
+  const deny = msg => `<div class="deny">🚫 ${msg}<br>当前角色：${id.roles.join(', ') || '无'}</div>`;
+
+  /* ============ 用户端 ============ */
+  let userNav = 'home', shops = [], currentShop = null, menuCache = {}, addresses = [];
+  const cart = () => JSON.parse(localStorage.getItem('cart') || '[]');
+  const saveCart = c => localStorage.setItem('cart', JSON.stringify(c));
+  document.querySelectorAll('#sec-user .bottomnav div').forEach(d => d.onclick = () => userSwitch(d.dataset.nav));
+
+  function initUser() { userBox().querySelectorAll('.bottomnav div').forEach(d => d.className = d.dataset.nav === userNav ? 'active' : ''); userSwitch(userNav); }
+  function userBox() { return document.getElementById('sec-user'); }
+
+  function userSwitch(n) {
+    userNav = n;
+    userBox().querySelectorAll('.bottomnav div').forEach(d => d.className = d.dataset.nav === n ? 'active' : '');
+    if (n === 'home') currentShop ? userOpenShop(currentShop) : userHome();
+    if (n === 'cart') userCart();
+    if (n === 'mine') userMine();
+  }
+
+  async function userHome() {
+    const box = document.getElementById('userBox');
+    box.innerHTML = '<div class="banner">📍 大学城 · 大家都在吃</div><div id="shopGrid">加载中…</div>';
+    const r = await API.get('/api/shops');
+    const grid = document.getElementById('shopGrid');
+    if (r.code !== 0) { grid.innerHTML = deny(r.message); return; }
+    shops = r.data;
+    grid.innerHTML = shops.length ? '' : '<div class="card">还没有营业中的门店</div>';
+    for (const s of shops) {
+      const div = document.createElement('div');
+      div.className = 'shop';
+      div.innerHTML = `<img src="${s.logo || DEFAULT_LOGO}" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}'" style="width:48px;height:48px;object-fit:cover;border-radius:10px;float:left;margin-right:10px;">` +
+        `<b>🏪 ${s.storeName}</b><div class="addr">${s.address}</div><div style="clear:both;"></div>`;
+      div.onclick = () => userOpenShop(s);
+      grid.appendChild(div);
+    }
+  }
+
+  async function userOpenShop(shop) {
+    currentShop = shop;
+    const box = document.getElementById('userBox');
+    box.innerHTML = `<div class="banner">🏪 ${shop.storeName}</div>
+      <div class="menu-layout"><div class="menu-side" id="menuSide"></div><div class="menu-main" id="menuMain">加载中…</div></div>
+      <div style="margin-top:10px;"><button class="btn" onclick="currentShop=null;userHome()">← 返回门店列表</button></div>`;
+    if (!menuCache[shop.id]) {
+      const r = await API.get('/api/shops/' + shop.id + '/menu');
+      if (r.code !== 0) { document.getElementById('menuMain').innerHTML = deny(r.message); return; }
+      menuCache[shop.id] = r.data;
+    }
+    const menu = menuCache[shop.id];
+    const side = document.getElementById('menuSide'), main = document.getElementById('menuMain');
+    side.innerHTML = ''; main.innerHTML = '';
+    menu.forEach((c, i) => {
+      const tab = document.createElement('div');
+      tab.textContent = c.categoryName;
+      tab.className = i === 0 ? 'active' : '';
+      tab.onclick = () => { side.querySelectorAll('div').forEach(x => x.className = ''); tab.className = 'active'; userShowCat(c); };
+      side.appendChild(tab);
+    });
+    if (menu.length) userShowCat(menu[0]);
+  }
+
+  function cartAdd(spu, sku, qty) {
+    qty = qty || 1;
+    const c = cart();
+    const line = c.find(x => x.skuId === sku.skuId);
+    if (line) line.quantity += qty; else c.push({ skuId: sku.skuId, name: spu.name + '·' + sku.name, price: sku.price, quantity: qty });
+    saveCart(c);
+  }
+
+  function specPick(spu) {
+    // 原型 matchSku 同款兜底：没有规格维度时，直接加购第一个可售 SKU，不弹窗
+    if (!(spu.attrKeys || []).length) {
+      const sku = spu.skus.find(s => s.status === 1 && s.stock > 0);
+      if (sku) cartAdd(spu, sku);
+      return;
+    }
+    window._spec = { spu, sel: {}, qty: 1 };
+    (spu.attrKeys || []).forEach(k => { window._spec.sel[k.attrName] = k.values[0].attrValue; });
+    window.spuCtx = spu;
+    const mask = document.createElement('div');
+    mask.className = 'spec-mask';
+    mask.id = 'specMask';
+    mask.onclick = e => { if (e.target === mask) mask.remove(); };
+    document.body.appendChild(mask);
+    specRender();
+  }
+
+  // 当前选择组合定位 SKU：sku.attributes 与各维度选择一一匹配（原型同款，sku_attr_relation 的前端表现）
+  function specMatchedSku() {
+    const { spu, sel } = window._spec;
+    return spu.skus.find(s => Object.keys(sel).every(k => s.attributes && s.attributes[k] === sel[k])) || null;
+  }
+
+  function specSel(attrName, val) { window._spec.sel[attrName] = val; specRender(); }
+
+  // 份数增减：上限受当前 SKU 库存约束（与原型一致）
+  function specQty(d) {
+    const sku = specMatchedSku();
+    const max = sku && sku.stock > 0 ? sku.stock : 1;
+    window._spec.qty = Math.min(Math.max(1, window._spec.qty + d), max);
+    specRender();
+  }
+
+  function specRender() {
+    const { spu, sel } = window._spec;
+    const groups = (spu.attrKeys || []).map(k =>
+      `<div style="margin-bottom:10px;"><div style="font-size:12px;color:#999;margin-bottom:4px;">${k.attrName}</div>` +
+      k.values.map(v =>
+        `<span class="spec-chip ${sel[k.attrName] === v.attrValue ? 'on' : ''}" onclick="specSel('${k.attrName}','${v.attrValue}')">${v.attrValue}</span>`
+      ).join('') + '</div>').join('');
+    const sku = specMatchedSku();
+    const soldOut = sku && (sku.status === 2 || sku.stock <= 0);
+    const qtyRow = `<div style="margin-bottom:10px;"><div style="font-size:12px;color:#999;margin-bottom:4px;">份数</div>` +
+      `<span class="qty" style="display:inline-flex;align-items:center;"><button onclick="specQty(-1)">−</button><span style="margin:0 10px;">${window._spec.qty}</span><button onclick="specQty(1)">＋</button></span></div>`;
+    const foot = !sku
+      ? '<button class="btn primary" style="width:100%;" disabled>该规格不存在</button>'
+      : soldOut
+        ? '<button class="btn primary" style="width:100%;" disabled>已售罄</button>'
+        : `<button class="btn primary" style="width:100%;" onclick="cartAdd(spuCtx, specMatchedSku(), window._spec.qty); document.getElementById('specMask').remove();">加入购物车　¥${yuan(sku.price * window._spec.qty)}</button>`;
+    document.getElementById('specMask').innerHTML =
+      `<div class="spec-panel"><h4>🍽️ ${spu.name}<span style="color:#bbb;font-weight:normal;font-size:12px;">　请选择规格</span></h4>${groups}${qtyRow}` +
+      `<div style="font-size:13px;color:#666;margin:6px 0;">${sku ? `${sku.name}　<span style="color:#d33;font-weight:bold;">¥${yuan(sku.price)} × ${window._spec.qty}</span>` : '当前组合暂无对应规格'}</div>${foot}</div>`;
+  }
+
+  function userShowCat(cat) {
+    const main = document.getElementById('menuMain');
+    main.innerHTML = `<h4 style="margin-top:12px;">${cat.categoryName}</h4>`;
+    for (const spu of cat.spus) {
+      const block = document.createElement('div');
+      block.className = 'spu-block';
+      const hasAttrs = (spu.attrKeys || []).length > 0;
+      const onSaleSkus = spu.skus.filter(s => s.status === 1 && s.stock > 0);
+      block.innerHTML = `<h4>${spu.image ? `<img src="${spu.image}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;">` : ''}🍽️ ${spu.name}<span style="color:#bbb;font-weight:normal;font-size:12px;">　${spu.description}</span></h4>`;
+      if (hasAttrs && onSaleSkus.length) {
+        // 原型同款：入口判断看 attrKeys——有规格维度就走「选规格」弹窗，与 SKU 个数无关
+        const row = document.createElement('div');
+        row.className = 'sku-row';
+        row.innerHTML = `<span class="nm">${spu.skus.length} 种规格可选 <span class="sales">月售 ${spu.skus.reduce((t, s) => t + s.sales, 0)}</span></span>` +
+          `<span class="pr">¥${yuan(Math.min(...onSaleSkus.map(s => s.price)))} 起</span>`;
+        const btn = document.createElement('button');
+        btn.className = 'btn small primary';
+        btn.textContent = '选规格';
+        btn.onclick = () => specPick(spu);
+        row.appendChild(btn);
+        block.appendChild(row);
+      } else if (onSaleSkus.length) {
+        const sku = onSaleSkus[0];
+        const row = document.createElement('div');
+        row.className = 'sku-row';
+        row.innerHTML = `<span class="nm">${sku.name} <span class="sales">月售 ${sku.sales}</span></span><span class="pr">¥${yuan(sku.price)}</span>`;
+        const btn = document.createElement('button');
+        btn.className = 'btn small primary';
+        btn.textContent = '+ 加购';
+        btn.onclick = () => {
+          cartAdd(spu, sku);
+          btn.textContent = '✓ 已加';
+          setTimeout(() => btn.textContent = '+ 加购', 800);
+        };
+        row.appendChild(btn);
+        block.appendChild(row);
+      } else {
+        const row = document.createElement('div');
+        row.className = 'sku-row';
+        row.innerHTML = '<span style="color:#bbb;">待补规格 / 已售罄</span>';
+        block.appendChild(row);
+      }
+      main.appendChild(block);
+    }
+  }
+
+  async function userCart() {
+    const box = document.getElementById('userBox');
+    const c = cart();
+    if (!c.length) { box.innerHTML = '<div class="card" style="text-align:center;color:#999;">购物车是空的<br><br><button class="btn primary" onclick="userSwitch(\'home\')">去逛逛</button></div>'; return; }
+    if (!addresses.length) {
+      const r = await API.get('/api/user/addresses');
+      if (r.code === 0) addresses = r.data; else { box.innerHTML = deny(r.message); return; }
+    }
+    const total = c.reduce((s, x) => s + x.price * x.quantity, 0);
+    box.innerHTML = `
+      <div class="card"><div class="section-title">🛒 购物车（${c.length} 项）</div><div id="cartLines"></div>
+        <div style="text-align:right;margin-top:10px;">合计：<span style="color:#d33;font-weight:bold;">¥${yuan(total)}</span></div></div>
+      <div class="card"><div class="section-title">收货地址</div><div id="addrBox"></div>
+        <div class="section-title" style="margin-top:12px;">订单备注（可选）</div>
+        <input class="remark-in" id="remarkIn" placeholder="如：不要辣">
+        <button class="btn primary" id="checkoutBtn">提交订单</button>
+        <div class="msg" id="cartMsg"></div>
+        <div class="tip">多行购物车按行逐笔下单——一单多明细的合并版后续课程带写。</div></div>`;
+    const lines = document.getElementById('cartLines');
+    c.forEach((x, i) => {
+      const row = document.createElement('div');
+      row.className = 'cart-line';
+      row.innerHTML = `<span class="nm">${x.name}</span><span>¥${yuan(x.price)} × <span class="qty"><button onclick="userQty(${i},-1)">−</button><span>${x.quantity}</span><button onclick="userQty(${i},1)">＋</button></span></span>`;
+      lines.appendChild(row);
+    });
+    const addrBox = document.getElementById('addrBox');
+    if (addresses.length) {
+      addrBox.innerHTML = `<select class="addr-sel" id="addrSel">${addresses.map((a, i) =>
+        `<option value="${a.id}" ${i === 0 ? 'selected' : ''}>${a.receiver} ${a.phone} ${a.province}${a.city}${a.detail}${a.isDefault === 1 ? '（默认）' : ''}</option>`).join('')}</select>`;
+    } else {
+      addrBox.innerHTML = `<input class="addr-sel" id="rcvIn" placeholder="收件人"><input class="addr-sel" id="phIn" placeholder="手机号"><input class="addr-sel" id="dtIn" placeholder="详细地址"><button class="btn" onclick="userAddAddress()">保存地址</button>`;
+    }
+    document.getElementById('checkoutBtn').onclick = userCheckout;
+  }
+
+  function userQty(i, d) { const c = cart(); c[i].quantity += d; if (c[i].quantity <= 0) c.splice(i, 1); saveCart(c); userCart(); }
+
+  async function userAddAddress() {
+    const body = { receiver: rcvIn.value.trim(), phone: phIn.value.trim(), detail: dtIn.value.trim(), isDefault: 1 };
+    if (!body.receiver || !body.phone || !body.detail) { alert('收件人/手机号/详细地址都要填'); return; }
+    const r = await API.post('/api/user/addresses', body);
+    if (r.code !== 0) { alert('保存失败：' + r.message); return; }
+    addresses = (await API.get('/api/user/addresses')).data;
+    userCart();
+  }
+
+  async function userCheckout() {
+    const sel = document.getElementById('addrSel');
+    if (!sel) { document.getElementById('cartMsg').textContent = '请先保存收货地址'; return; }
+    const addressId = Number(sel.value);
+    document.getElementById('checkoutBtn').disabled = true;
+    const results = [];
+    for (const line of cart()) {
+      const t = await API.get('/api/orders/token');
+      if (t.code !== 0) { results.push(`✘ ${line.name}：${t.message}`); continue; }
+      const r = await API.post('/api/orders', { skuId: line.skuId, quantity: line.quantity, addressId, token: t.data });
+      results.push(r.code === 0 ? `✔ ${line.name} → 订单 ${r.data}（待支付，去「我的」支付）` : `✘ ${line.name}：${r.message}`);
+    }
+    document.getElementById('cartMsg').innerHTML = results.join('<br>');
+    saveCart([]);
+    userCart();
+  }
+
+  let myPage = 1;
+  async function userMine() {
+    const box = document.getElementById('userBox');
+    box.innerHTML = '<div class="card"><div class="section-title">我的资料</div><div class="kv">加载中…</div></div><div class="card"><div class="section-title">我的订单</div><div id="orderBox">加载中…</div></div>';
+    const me = await API.get('/api/user/me');
+    box.querySelector('.kv').innerHTML = `userId：<b>${me.data.userId}</b>　昵称：${id.nickname || id.username}`;
+    const r = await API.get('/api/orders/my?pageNo=' + myPage + '&pageSize=10');
+    const ob = document.getElementById('orderBox');
+    if (r.code !== 0) { ob.innerHTML = deny(r.message); return; }
+    ob.innerHTML = r.data.records.length ? '' : '<div style="color:#999;">还没有订单。</div>';
+    for (const o of r.data.records) {
+      const div = document.createElement('div');
+      div.className = 'order-card';
+      const items = o.items.map(i => `${i.spuName}·${i.skuName}×${i.quantity}`).join('，');
+      const actions = o.status === 0
+        ? `<button class="btn small primary" onclick="userPay(${o.id})">去支付</button> <button class="btn small danger" onclick="userCancel(${o.id})">取消</button>` : '';
+      div.innerHTML = `<span class="st">${o.statusText || o.status}</span><b>${o.orderNo}</b>　<span class="amt">¥${yuan(o.payAmount)}</span>` +
+        `<div class="items">${items}</div><div style="color:#bbb;font-size:12px;">${o.createTime}　送至 ${o.addressSnapshot}</div><div style="margin-top:8px;">${actions}</div>`;
+      ob.appendChild(div);
+    }
+    const pages = Math.ceil(r.data.total / r.data.pageSize);
+    if (pages > 1) {
+      const p = document.createElement('div');
+      p.style.marginTop = '8px';
+      p.innerHTML = `共 ${r.data.total} 单　第 ${r.data.pageNo} / ${pages} 页　` +
+        (myPage > 1 ? '<button class="btn small" onclick="myPage--;userMine()">上一页</button> ' : '') +
+        (myPage < pages ? '<button class="btn small" onclick="myPage++;userMine()">下一页</button>' : '');
+      ob.appendChild(p);
+    }
+  }
+
+  /* 前端只负责"唤起"，不负责"确认"——真实形态是跳转网关页面/调起网关 SDK
+     （location.href = 'https://pay.xxx.com/...' 或 wx.requestPayment），
+     支付动作发生在网关自己的页面里，用户登录的是网关的会话；
+     模拟环境把网关收银台塞进一个 confirm 弹窗，确认动作打给网关域接口（MockGatewayController） */
+  async function userPay(id_) {
+    // ① 商户侧：create 建流水 + 带签名调网关统一下单，拿到网关下发的收银台凭证
+    const r = await API.post('/api/pay/create?orderId=' + id_);
+    if (r.code !== 0) return alert(r.message);
+    // ② 唤起网关收银台（真实环境：这一步之后用户就离开我们的页面了）
+    if (!confirm('【模拟网关收银台】\n商户：蜂鸟生活\n支付流水号：' + r.data.payNo + '\n金额：¥' + yuan(r.data.amount) + '\n\n（真实环境这里是网关的页面，用户登录的是网关的会话）\n\n确认支付？')) return;
+    // ③ 收银台确认打给网关域接口——真实环境这一步由网关自己的页面完成，商户前端看不到
+    await API.post('/api/pay/gateway/confirm?cashierToken=' + r.data.cashierToken);
+    // ④ 回单兜底：轮询支付状态（回调可能迟到/丢失/重发）
+    pollPay(r.data.payNo);
+  }
+
+  /* 回调丢失兜底：轮询支付状态，最多等 8 秒 */
+  async function pollPay(payNo, times = 5) {
+    for (let i = 0; i < times; i++) {
+      await new Promise(res => setTimeout(res, 1600));
+      const r = await API.get('/api/pay/status?payNo=' + payNo);
+      if (r.code !== 0) return alert(r.message);
+      if (r.data.payStatus === 1) { alert('支付成功（回调已到达）'); return userMine(); }
+    }
+    if (confirm('回调迟迟未到（演示：可能被丢失）——主动查询兜底也超时了。\n去「我的」刷新查看，或现在再查一次？')) pollPay(payNo);
+  }
+  async function userCancel(id_) { const r = await API.post('/api/orders/' + id_ + '/cancel'); if (r.code === 0) userMine(); else alert(r.message); }
+
+  /* ============ 商家端 ============ */
+  let mNav = 'dash';
+  document.querySelectorAll('#sec-merchant .subtabs div').forEach(d => d.onclick = () => {
+    mNav = d.dataset.mtab;
+    document.querySelectorAll('#sec-merchant .subtabs div').forEach(x => x.className = x.dataset.mtab === mNav ? 'active' : '');
+    ({ dash: mDash, orders: mOrders, menu: mMenu })[mNav]();
+  });
+  function initMerchant() { mNav = 'dash'; document.querySelectorAll('#sec-merchant .subtabs div').forEach(x => x.className = x.dataset.mtab === 'dash' ? 'active' : ''); loadStores().then(has => has ? mDash() : mApply()); mConnectWs(); }
+
+  /* —— 商家新订单 WebSocket 推送（1B-08）：握手带 token（浏览器 WS 带不了 Authorization 头），
+     收到 NEW_ORDER 弹横幅；断线 3 秒自动重连。推送是提速不是记账，商家不在线靠刷新拉接口兜底 —— */
+  function mConnectWs() {
+    const ws = new WebSocket('ws://' + location.host + '/ws/merchant?token=' + API.token());
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.event === 'NEW_ORDER') { mShowBanner(msg); if (mNav === 'orders') mOrders(); }
+    };
+    ws.onclose = () => setTimeout(mConnectWs, 3000);
+  }
+  function mShowBanner(m) {
+    let b = document.getElementById('mWsBanner');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'mWsBanner';
+      document.getElementById('merchantBox').before(b);
+    }
+    b.style.cssText = 'background:#fffbeb;border:1px solid #f6d16a;color:#7b341e;padding:10px 14px;border-radius:8px;margin-bottom:10px;font-weight:bold;';
+    b.textContent = `🔔 新订单 ${m.orderNo}  ¥${yuan(m.payAmount)}（订单 #${m.orderId}）`;
+  }
+
+  /* —— 商家入驻申请（1B-02 正课链路）：无绑定门店即显示；logo 先传对象存储拿 URL，再提交申请 —— */
+  /* 已提交过申请的店在这里显示审核状态：0 待审核 / 1 已通过（此时 initMerchant 会直接进工作台，见不到本页）/ 2 已驳回 */
+  const M_APPLY_TXT = { 0: '⏳ 待审核', 1: '✅ 已通过·营业中', 2: '❌ 已驳回' };
+  function mApply() {
+    const box = document.getElementById('merchantBox');
+    const mine = (window._mStores || []).filter(s => s.auditStatus !== 1);
+    const logoImg = s => `<img src="${s.logo || DEFAULT_LOGO}" onerror="this.onerror=null;this.src='${DEFAULT_LOGO}'" style="width:40px;height:40px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:8px;">`;
+    const statusHtml = mine.length ? `<div class="card"><div class="section-title">我的入驻申请</div>` +
+      mine.map(s => `<div class="sku-row"><span class="nm">${logoImg(s)}<b>${s.storeName}</b>（ID ${s.storeId}）</span>` +
+        `<span style="font-size:13px;color:${s.auditStatus === 2 ? '#c33' : '#999'};">${M_APPLY_TXT[s.auditStatus]}</span></div>`).join('') +
+      (mine.some(s => s.auditStatus === 0) ? '<div class="tip">审核通过后：门店自动营业 + 你的账号自动获得商家角色，重新进入商家端即可经营。</div>' : '') +
+      (mine.some(s => s.auditStatus === 2) ? '<div class="tip" style="color:#c33;">被驳回的申请可修改信息后重新提交。</div>' : '') + '</div>' : '';
+    box.innerHTML = statusHtml + `<div class="card"><div class="section-title">商家入驻申请</div>
+      <div class="tip">你还不是商家（或名下还没有营业中的门店）。填写门店信息提交申请 → 平台运营在「运营端 · 商家管理」审核 → 通过后门店自动营业，并授予商家角色。</div>
+      <div style="margin-bottom:8px;">门店名称<br><input id="mAppStoreName" placeholder="如：老王家黄焖鸡" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+      <div style="margin-bottom:8px;">门店地址<br><input id="mAppAddr" placeholder="如：厦门市思明区软件园一期" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+      <div style="margin-bottom:8px;">门店 Logo（可选，走对象存储）<br><input id="mAppLogo" type="file" accept="image/*" style="margin-top:4px;">
+      <div id="mAppLogoTip" style="color:#999;font-size:12px;margin-top:4px;"></div></div>
+      <button class="btn primary" onclick="mApplySubmit()">提交入驻申请</button>
+      <div class="msg" id="mAppMsg"></div></div>`;
+  }
+  async function mApplySubmit() {
+    const name = document.getElementById('mAppStoreName').value.trim();
+    const addr = document.getElementById('mAppAddr').value.trim();
+    if (!name || !addr) { document.getElementById('mAppMsg').textContent = '门店名称和地址不能为空'; return; }
+    let logo = '';
+    const f = document.getElementById('mAppLogo').files[0];
+    if (f) {
+      document.getElementById('mAppLogoTip').textContent = '上传中…';
+      const up = await API.upload('/api/merchant/upload', f, 'logo');
+      if (up.code !== 0) { document.getElementById('mAppMsg').textContent = 'Logo 上传失败：' + up.message; return; }
+      logo = up.data.url;
+      document.getElementById('mAppLogoTip').textContent = 'Logo 已上传：' + logo;
+    }
+    const r = await API.post('/api/merchant/apply', { storeName: name, address: addr, logo });
+    if (r.code === 0) {
+      alert('申请已提交（门店 ID ' + r.data + '），等待平台审核通过后即可营业');
+      loadStores().then(has => has ? mDash() : mApply());   // 刷新：显示"待审核"状态；若已有营业门店则直接进工作台
+    } else document.getElementById('mAppMsg').textContent = '失败：' + r.message;
+  }
+
+  /* 当前门店 ID：所有商家端接口按 RESTful 路径定位 /api/merchant/stores/{storeId}/... */
+  function curStoreId() {
+    const v = window.MERCHANT_STORE_ID || localStorage.getItem('storeId');
+    if (!v) { alert('请先选择门店'); throw new Error('no store selected'); }
+    return v;
+  }
+
+  /* 多门店上下文：进商家端先拉绑定门店列表；只有"审核通过"的店才算可经营——
+     全是待审核/驳回时留在入驻申请页看状态（返回 false）；多店必须先选 */
+  async function loadStores() {
+    const r = await API.get('/api/merchant/stores');
+    if (r.code !== 0) return false;
+    window._mStores = r.data;
+    const open = r.data.filter(s => s.auditStatus === 1);
+    if (!open.length) return false;
+    const sw = document.getElementById('storeSwitch'), sel = document.getElementById('storeSel');
+    if (open.length <= 1) { sw.style.display = 'none'; window.MERCHANT_STORE_ID = String(open[0].storeId); localStorage.removeItem('storeId'); return true; }
+    const saved = localStorage.getItem('storeId');
+    const cur = open.some(s => String(s.storeId) === saved) ? saved : String(open[0].storeId);
+    sel.innerHTML = open.map(s => `<option value="${s.storeId}" ${String(s.storeId) === cur ? 'selected' : ''}>${s.storeName}（ID ${s.storeId}）</option>`).join('');
+    window.MERCHANT_STORE_ID = cur;
+    localStorage.setItem('storeId', cur);
+    sw.style.display = 'block';
+    return true;
+  }
+  function switchStore(storeId_) {
+    window.MERCHANT_STORE_ID = storeId_;
+    localStorage.setItem('storeId', storeId_);
+    ({ dash: mDash, orders: mOrders, menu: mMenu })[mNav]();
+  }
+
+  async function mDash() {
+    const box = document.getElementById('merchantBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/merchant/stores/' + curStoreId() + '/workbench');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    const d = r.data;
+    const counts = d.orderCountByStatus;
+    box.innerHTML = `<div class="stat-grid">
+      <div class="stat"><div class="num">${counts[1]}</div><div class="lbl">待接单（已支付）</div></div>
+      <div class="stat"><div class="num">${counts[2]}</div><div class="lbl">已接单·制作中</div></div>
+      <div class="stat"><div class="num">${counts[8]}</div><div class="lbl">已出餐·待取餐</div></div>
+      <div class="stat"><div class="num">${counts[3]}</div><div class="lbl">配送中</div></div>
+      <div class="stat"><div class="num">${counts[4]}</div><div class="lbl">已完成</div></div>
+    </div><div class="card kv">门店：<b>${d.storeName}</b>（${M_STATUS_TXT[d.status]}）　地址：${d.address}</div>
+    <div class="tip">接单/出餐入口在「订单处理」；出餐完成的单才会进入骑手端抢单大厅。</div>`;
+  }
+
+  async function mOrders() {
+    const box = document.getElementById('merchantBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/merchant/stores/' + curStoreId() + '/orders');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = r.data.length ? '' : '<div class="card" style="color:#999;">本店还没有订单。</div>';
+    for (const o of r.data) {
+      const div = document.createElement('div');
+      div.className = 'order-card';
+      const items = o.items.map(i => `${i.spuName}·${i.skuName}×${i.quantity}`).join('，');
+      const action =
+        o.status === 1 ? `<button class="btn small primary" onclick="mAccept(${o.id})">接单</button>` +
+                         `<button class="btn small" style="margin-left:6px;" onclick="mReject(${o.id})">拒单</button>`
+      : o.status === 2 ? `<button class="btn small primary" onclick="mReady(${o.id})">出餐完成</button>`
+      : o.status === 6 ? `<button class="btn small primary" onclick="mAudit(${o.id},true)">退款·通过</button>` +
+                         `<button class="btn small" style="margin-left:6px;" onclick="mAudit(${o.id},false)">驳回</button>`
+      : '';
+      div.innerHTML = `<span class="st">${STATUS_TXT[o.status]}</span><b>${o.orderNo}</b>　<span class="amt">¥${yuan(o.payAmount)}</span>` +
+        `<div class="items">${items}</div><div style="color:#bbb;font-size:12px;">${o.createTime}　${o.addressSnapshot}</div><div style="margin-top:8px;">${action}</div>`;
+      box.appendChild(div);
+    }
+  }
+  async function mAccept(id_) { const r = await API.post('/api/merchant/stores/' + curStoreId() + '/orders/' + id_ + '/accept'); if (r.code === 0) mOrders(); else alert(r.message); }
+  async function mReady(id_) { const r = await API.post('/api/merchant/stores/' + curStoreId() + '/orders/' + id_ + '/ready'); if (r.code === 0) mOrders(); else alert(r.message); }
+  async function mReject(id_) {
+    if (!confirm('确认拒单？订单将转入退款中，等待退款审核。')) return;
+    const r = await API.post('/api/merchant/stores/' + curStoreId() + '/orders/' + id_ + '/reject');
+    if (r.code === 0) mOrders(); else alert(r.message);
+  }
+  async function mAudit(id_, approve) {
+    if (!confirm(approve ? '确认退款通过？库存将回滚。' : '确认驳回？订单回到已支付，继续履约。')) return;
+    const r = await API.post('/api/merchant/stores/' + curStoreId() + '/orders/' + id_ + '/refund/audit?approve=' + approve);
+    if (r.code === 0) mOrders(); else alert(r.message);
+  }
+
+  async function mMenu() {
+    const box = document.getElementById('merchantBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/merchant/stores/' + curStoreId() + '/menu');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    const { categories, spus } = r.data[0];
+    window._mCats = categories; window._mSpus = spus;
+    const SKU_ST = { 0: '已下架', 1: '在售', 2: '售罄' };
+    let html = `<div class="card"><div class="section-title">商品管理</div>
+      <button class="btn primary" onclick="mOpenSpu()">＋ 新增菜品（SPU）</button>
+      <button class="btn" style="margin-left:8px;" onclick="mOpenSku()">＋ 新增规格（SKU）</button>
+      <button class="btn" style="margin-left:8px;" onclick="mOpenCat()">＋ 新建分类</button>
+      <div class="msg" id="menuMsg"></div>
+      <div class="tip">先有分类，再有菜品（SPU），再有规格（SKU）。SPU 只挂名称/分类/描述；新增 SKU 时按「属性名 + 属性值」一行行填规格组合，落 attr_key / attr_value / sku_attr_relation 三张表；用户端选规格弹窗就是按它定位 SKU 的。</div></div>`;
+    box.innerHTML = html;
+    const list = document.createElement('div');
+    list.className = 'card';
+    list.innerHTML = '<div class="section-title">菜单（全部状态）</div>';
+    for (const spu of spus) {
+      const st = spu.status === 1 ? '在售' : '已下架';
+      const block = document.createElement('div');
+      block.className = 'spu-block';
+      block.innerHTML = `<h4>${spu.image ? `<img src="${spu.image}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px;">` : ''}${spu.name} <span style="color:${spu.status === 1 ? '#2a2' : '#999'};font-size:12px;">${st}</span>
+        <button class="btn small" style="margin-left:8px;" onclick="mSpuStatus(${spu.spuId},${spu.status === 1 ? 0 : 1})">${spu.status === 1 ? '下架' : '上架'}</button></h4>`;
+      for (const sku of spu.skus) {
+        const attrTxt = Object.entries(sku.attributes || {}).map(([k, v]) => k + '=' + v).join('，');
+        const row = document.createElement('div');
+        row.className = 'sku-row';
+        row.innerHTML = `<span class="nm">${sku.name} ${attrTxt ? `<span class="sales">〔${attrTxt}〕</span>` : ''}<span class="sales">库存 ${sku.stock} · 月售 ${sku.sales}</span></span>` +
+          `<span style="color:#999;font-size:12px;margin-right:8px;">${SKU_ST[sku.status]}</span><span class="pr">¥${yuan(sku.price)}</span>` +
+          `<button class="btn small" onclick="mSkuStatus(${sku.skuId},${sku.status === 1 ? 2 : 1})">${sku.status === 1 ? '置售罄' : '恢复在售'}</button>`;
+        block.appendChild(row);
+      }
+      list.appendChild(block);
+    }
+    box.appendChild(list);
+  }
+  async function mMenuMsg(text) { document.getElementById('menuMsg').textContent = text; }
+
+  /* —— 通用弹窗骨架（原型 modal 同款：遮罩 + 面板） —— */
+  function mModal(title, bodyHtml, okLabel, onOk) {
+    const mask = document.createElement('div');
+    mask.id = 'mModalMask';
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;display:flex;align-items:center;justify-content:center;';
+    mask.onclick = e => { if (e.target === mask) mask.remove(); };
+    mask.innerHTML = `<div style="background:#fff;border-radius:12px;width:420px;max-width:92vw;max-height:86vh;overflow:auto;padding:20px;">
+      <h3 style="margin:0 0 12px;">${title}</h3>${bodyHtml}
+      <div style="margin-top:14px;text-align:right;">
+        <button class="btn" onclick="document.getElementById('mModalMask').remove()">取消</button>
+        <button class="btn primary" style="margin-left:8px;" id="mModalOk">${okLabel}</button></div></div>`;
+    document.body.appendChild(mask);
+    document.getElementById('mModalOk').onclick = () => onOk();
+  }
+
+  /* —— 新建分类弹窗：SPU 必须挂分类，分类是商品管理第一步 —— */
+  function mOpenCat() {
+    mModal('新建分类',
+      `<div>分类名称<br><input id="mCatName" placeholder="如：招牌主食" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>`,
+      '保存分类', async () => {
+        const name = document.getElementById('mCatName').value.trim();
+        if (!name) { mMenuMsg('失败：分类名不能为空'); return; }
+        const r = await API.post('/api/merchant/stores/' + curStoreId() + '/categories', { name });
+        if (r.code === 0) { document.getElementById('mModalMask').remove(); mMenu(); }
+        else { mMenuMsg('失败：' + r.message); document.getElementById('mModalMask').remove(); }
+      });
+  }
+
+  /* —— 新增 SPU 弹窗（原型同款：分类可输可选，输入新分类名会自动落库；商品图走对象存储） —— */
+  let _mSpuImage = '';   // 弹窗内暂存已上传的商品图 URL，随表单一起提交
+  function mOpenSpu() {
+    const cats = window._mCats || [];
+    _mSpuImage = '';
+    mModal('新增 SPU（商品主体）',
+      `<p style="color:#999;font-size:12px;margin-top:0;">SPU 只挂名称/分类/描述；可卖的规格由 SKU 决定。分类框可下拉选已有分类，也可输入新名字——保存时会自动创建该分类。</p>
+       <div style="margin-bottom:8px;">分类<br><input id="mSpuCat" list="mCatList" placeholder="如：招牌推荐" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;">
+       <datalist id="mCatList">${cats.map(c => `<option value="${c.name}">`).join('')}</datalist></div>
+       <div style="margin-bottom:8px;">商品名称<br><input id="mSpuName" placeholder="如：藤椒鸡腿饭" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+       <div style="margin-bottom:8px;">描述<br><input id="mSpuDesc" placeholder="一句话卖点（可选）" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+       <div style="margin-bottom:8px;">商品图（可选，上传到对象存储）<br><input id="mSpuImg" type="file" accept="image/*" style="margin-top:4px;" onchange="mUploadSpuImage()">
+       <div id="mSpuImgTip" style="color:#999;font-size:12px;margin-top:4px;"></div></div>`,
+      '保存 SPU', async () => {
+        const cat = document.getElementById('mSpuCat').value.trim();
+        const name = document.getElementById('mSpuName').value.trim();
+        if (!name) { mMenuMsg('失败：商品名称不能为空'); return; }
+        const found = cats.find(c => c.name === cat);
+        let categoryId;
+        if (found) categoryId = found.id;
+        else if (cat) {
+          // 输入了不存在的分类名：自动建分类（先分类后菜品的落库顺序）
+          const cr = await API.post('/api/merchant/stores/' + curStoreId() + '/categories', { name: cat });
+          if (cr.code !== 0) { mMenuMsg('失败：' + cr.message); return; }
+          categoryId = cr.data;
+        } else if (cats.length) categoryId = cats[0].id;
+        else { mMenuMsg('失败：本店还没有分类，请在「分类」框输入一个新分类名（保存时自动创建），或先点「新建分类」'); return; }
+        const r = await API.post('/api/merchant/stores/' + curStoreId() + '/spus', { categoryId, name, description: document.getElementById('mSpuDesc').value.trim(), image: _mSpuImage });
+        if (r.code === 0) { document.getElementById('mModalMask').remove(); mMenu(); } else { mMenuMsg('失败：' + r.message); }
+      });
+  }
+  /* 选图即传（对象存储链路演示点）：校验+转存都在后端 OssStorageService，前端只拿回 URL */
+  async function mUploadSpuImage() {
+    const f = document.getElementById('mSpuImg').files[0];
+    if (!f) return;
+    const tip = document.getElementById('mSpuImgTip');
+    tip.textContent = '上传中…';
+    const r = await API.upload('/api/merchant/upload', f, 'spu');
+    if (r.code === 0) { _mSpuImage = r.data.url; tip.textContent = '已上传：' + r.data.url; }
+    else tip.textContent = '上传失败：' + r.message;
+  }
+
+  /* —— 新增 SKU 弹窗（原型同款：规格组合 = 属性名+属性值 动态多行） —— */
+  function mOpenSku() {
+    const spus = window._mSpus || [];
+    if (!spus.length) { mMenuMsg('请先新增菜品（SPU）'); return; }
+    mModal('新增 SKU（可卖规格）',
+      `<div style="margin-bottom:8px;">所属菜品<br><select id="mSkuSpu" onchange="mSkuKeyHint()" style="width:100%;padding:8px;margin-top:4px;">${spus.map(s => `<option value="${s.spuId}">${s.name}</option>`).join('')}</select></div>
+       <div style="margin-bottom:8px;">SKU 名称<br><input id="mSkuName" placeholder="如：微辣·大份" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+       <div style="display:flex;gap:8px;margin-bottom:8px;">
+         <div style="flex:1;">价格（元）<br><input id="mSkuPrice" type="number" min="0.01" step="0.01" placeholder="26" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div>
+         <div style="flex:1;">库存<br><input id="mSkuStock" type="number" min="0" value="100" style="width:100%;padding:8px;margin-top:4px;box-sizing:border-box;"></div></div>
+       <div style="margin-bottom:8px;"><b>规格组合</b>（属性名=属性值，落 attr_key / attr_value / sku_attr_relation）<div id="mAttrRows" style="margin-top:6px;"></div>
+       <div id="mKeyHint" style="color:#999;font-size:12px;margin-top:4px;"></div>
+       <button class="btn" style="margin-top:6px;" onclick="mSkuAddAttrRow()">＋ 加一行属性</button></div>`,
+      '保存 SKU', async () => {
+        const attrs = {};
+        const keys = document.querySelectorAll('#mAttrRows .aKey');
+        const vals = document.querySelectorAll('#mAttrRows .aVal');
+        keys.forEach((k, i) => { if (k.value.trim() && vals[i].value.trim()) attrs[k.value.trim()] = vals[i].value.trim(); });
+        const r = await API.post('/api/merchant/stores/' + curStoreId() + '/skus', {
+          spuId: Number(document.getElementById('mSkuSpu').value),
+          name: document.getElementById('mSkuName').value.trim(),
+          price: Math.round(parseFloat(document.getElementById('mSkuPrice').value || '0') * 100),
+          stock: parseInt(document.getElementById('mSkuStock').value || '0', 10),
+          attrs
+        });
+        if (r.code === 0) { document.getElementById('mModalMask').remove(); mMenu(); } else { mMenuMsg('失败：' + r.message); }
+      });
+    mSkuAddAttrRow();
+    mSkuKeyHint();
+  }
+  function mSkuAddAttrRow() {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+    row.innerHTML = '<input class="aKey inline-in" placeholder="属性名，如：辣度" style="flex:1;">' +
+                    '<input class="aVal inline-in" placeholder="属性值，如：微辣" style="flex:1;">';
+    document.getElementById('mAttrRows').appendChild(row);
+  }
+  // 提示当前 SPU 已有的维度/取值——补一个值就自动归到该维度，不重复建
+  function mSkuKeyHint() {
+    const el = document.getElementById('mKeyHint');
+    if (!el) return;
+    const spu = (window._mSpus || []).find(s => s.spuId === Number(document.getElementById('mSkuSpu').value));
+    if (!spu || !(spu.attrKeys || []).length) { el.textContent = '该菜品还没有规格维度，新增后自动创建。'; return; }
+    el.textContent = '已有维度：' + spu.attrKeys.map(k => k.attrName + '（' + k.values.map(v => v.attrValue).join(' / ') + '）').join('、');
+  }
+  async function mAddSpu() { mOpenSpu(); }
+  async function mAddSku() { mOpenSku(); }
+  async function mSpuStatus(id_, s) { const r = await API.request('PUT', '/api/merchant/stores/' + curStoreId() + '/spus/' + id_ + '/status/' + s); if (r.code === 0) mMenu(); else alert(r.message); }
+  async function mSkuStatus(id_, s) { const r = await API.request('PUT', '/api/merchant/stores/' + curStoreId() + '/skus/' + id_ + '/status/' + s); if (r.code === 0) mMenu(); else alert(r.message); }
+
+  /* ============ 骑手端 ============ */
+  let rNav = 'pool';
+  document.querySelectorAll('#sec-rider .subtabs div').forEach(d => d.onclick = () => {
+    rNav = d.dataset.rtab;
+    document.querySelectorAll('#sec-rider .subtabs div').forEach(x => x.className = x.dataset.rtab === rNav ? 'active' : '');
+    ({ pool: rPool, doing: rDoing, income: rIncome })[rNav]();
+  });
+  function initRider() { rNav = 'pool'; document.querySelectorAll('#sec-rider .subtabs div').forEach(x => x.className = x.dataset.rtab === 'pool' ? 'active' : ''); rPool(); }
+
+  async function rPool() {
+    const box = document.getElementById('riderBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/rider/pool');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = r.data.length ? '<div class="tip">抢单是先到先得——两人同时点同一单，数据库一条乐观锁 UPDATE 定胜负，后到的会收到"手慢了"。</div>' : '<div class="card" style="color:#999;">大厅空空的——商家出餐完成后会出现在这里。</div>';
+    for (const o of r.data) {
+      const div = document.createElement('div');
+      div.className = 'grab-card';
+      div.innerHTML = `<b>${o.orderNo}</b>　<span class="amt" style="color:#d33;font-weight:bold;">¥${yuan(o.payAmount)}</span>
+        <div class="route">🏪 ${o.storeName}（${o.storeAddress}）<br>📍 送至 ${o.addressSnapshot}</div>
+        <button class="btn small primary" onclick="rGrab(${o.id})">抢单</button>`;
+      box.appendChild(div);
+    }
+  }
+  async function rGrab(id_) { const r = await API.post('/api/rider/orders/' + id_ + '/grab'); if (r.code === 0) { alert('抢单成功！'); rDoing(); document.querySelector('[data-rtab="doing"]').click(); } else alert(r.message); }
+
+  async function rDoing() {
+    const box = document.getElementById('riderBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/rider/deliveries');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = r.data.length ? '' : '<div class="card" style="color:#999;">没有进行中的配送。</div>';
+    for (const d of r.data) {
+      const div = document.createElement('div');
+      div.className = 'grab-card';
+      div.innerHTML = `<b>${d.orderNo}</b>　<span style="color:#d33;font-weight:bold;">¥${yuan(d.payAmount)}</span>
+        <div class="route">取餐：${d.pickupAddress}<br>送至：${d.receiveAddress}</div>
+        <button class="btn small primary" onclick="rFinish(${d.orderId})">确认送达</button>`;
+      box.appendChild(div);
+    }
+  }
+  async function rFinish(orderId) { const r = await API.post('/api/rider/deliveries/' + orderId + '/finish'); if (r.code === 0) rDoing(); else alert(r.message); }
+
+  async function rIncome() {
+    const box = document.getElementById('riderBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/rider/income');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = `<div class="stat-grid"><div class="stat"><div class="num">${r.data.finishedCount}</div><div class="lbl">已完成配送</div></div>
+      <div class="stat"><div class="num">¥${yuan(r.data.totalAmount)}</div><div class="lbl">累计运费口径金额</div></div></div>
+      <div class="tip">真实骑手薪酬（按单提成、阶梯奖励）是运营配置，不在代码里写死。</div>`;
+  }
+
+  /* ============ 平台运营 ============ */
+  let aNav = 'dash';
+  document.querySelectorAll('#sec-admin .subtabs div').forEach(d => d.onclick = () => {
+    aNav = d.dataset.atab;
+    document.querySelectorAll('#sec-admin .subtabs div').forEach(x => x.className = x.dataset.atab === aNav ? 'active' : '');
+    ({ dash: aDash, merchant: aMerchants, user: aUsers, rider: aRiders, orders: aOrders })[aNav]();
+  });
+  function initAdmin() { aNav = 'dash'; document.querySelectorAll('#sec-admin .subtabs div').forEach(x => x.className = x.dataset.atab === 'dash' ? 'active' : ''); aDash(); }
+
+  async function aDash() {
+    const box = document.getElementById('adminBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/admin/stats');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = `<div class="stat-grid">
+      <div class="stat"><div class="num">${r.data.userCount}</div><div class="lbl">注册用户</div></div>
+      <div class="stat"><div class="num">${r.data.merchantCount}</div><div class="lbl">门店</div></div>
+      <div class="stat"><div class="num">${r.data.orderCount}</div><div class="lbl">订单总量</div></div>
+      <div class="stat"><div class="num">${r.data.paidOrderCount}</div><div class="lbl">有效订单（已支付~已完成）</div></div>
+    </div>`;
+  }
+
+  async function aMerchants() {
+    const box = document.getElementById('adminBox');
+    box.innerHTML = '加载中…';
+    const [r, ur] = await Promise.all([API.get('/api/admin/merchants'), API.get('/api/admin/users')]);
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    window._userOpts = (ur.code === 0 ? ur.data : []);
+    const userSel = m => window._userOpts.map(u =>
+      `<option value="${u.id}" ${m.userId === u.id ? 'selected' : ''}>${u.id} · ${u.username}（${u.nickname}）</option>`).join('');
+    box.innerHTML = `<div class="card"><div class="section-title">商家门店（入驻审核就操作这里的 audit_status）</div>
+      <table class="tbl"><thead><tr><th>ID</th><th>门店</th><th>地址</th><th>绑定用户</th><th>营业状态</th><th>审核</th><th>操作</th></tr></thead><tbody id="mRows"></tbody></table>
+      <div class="tip">1B-02 商家入驻课：商家提交申请（audit_status=0）→ 平台在这里审核 → 通过后门店进入浏览列表。绑定用户：下拉选一个用户点「绑定」，一个用户可绑多家店（连锁老板），绑定自动授予 merchant 角色；解绑后该店在商家端不可见。</div></div>`;
+    const rows = document.getElementById('mRows');
+    r.data.forEach(m => {
+      const tr = document.createElement('tr');
+      const audit = m.auditStatus === 0
+        ? `<button class="btn small primary" onclick="aAudit(${m.id},1)">通过</button> <button class="btn small danger" onclick="aAudit(${m.id},2)">驳回</button>` : '—';
+      const bind = m.userId
+        ? `<select id="bind-${m.id}">${userSel(m)}</select> <button class="btn small primary" onclick="aBind(${m.id})">改绑</button> <button class="btn small danger" onclick="aUnbind(${m.id})">解绑</button>`
+        : `<select id="bind-${m.id}">${userSel(m)}</select> <button class="btn small primary" onclick="aBind(${m.id})">绑定</button>`;
+      tr.innerHTML = `<td>${m.id}</td><td>${m.storeName}</td><td>${m.address}</td><td>${bind}</td><td>${M_STATUS_TXT[m.status]}</td><td>${AUDIT_TXT[m.auditStatus]}</td><td>${audit}</td>`;
+      rows.appendChild(tr);
+    });
+  }
+  async function aAudit(id_, result) { const r = await API.post('/api/admin/merchants/' + id_ + '/audit/' + result); if (r.code === 0) aMerchants(); else alert(r.message); }
+  async function aBind(id_) {
+    const v = document.getElementById('bind-' + id_).value;
+    const r = await API.post('/api/admin/merchants/' + id_ + '/bind/' + v);
+    if (r.code === 0) aMerchants(); else alert(r.message);
+  }
+  async function aUnbind(id_) { const r = await API.post('/api/admin/merchants/' + id_ + '/unbind'); if (r.code === 0) aMerchants(); else alert(r.message); }
+
+  async function aUsers() {
+    const box = document.getElementById('adminBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/admin/users');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    const ROLES = ['user', 'merchant', 'rider', 'admin'];
+    box.innerHTML = `<div class="card"><div class="section-title">用户与角色管理（点 × 回收，下拉授予）</div>
+      <table class="tbl"><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>状态</th><th>角色</th></tr></thead><tbody id="uRows"></tbody></table></div>`;
+    const rows = document.getElementById('uRows');
+    for (const u of r.data) {
+      const tr = document.createElement('tr');
+      const chips = u.roles.map(code => `<span class="chip">${code}<span class="x" onclick="aRevoke(${u.id},'${code}')">×</span></span>`).join('');
+      const options = ROLES.filter(c => !u.roles.includes(c)).map(c => `<option value="${c}">${c}</option>`).join('');
+      const stBtn = u.id !== USER_ID ? `<button class="btn small ${u.status === 1 ? 'danger' : 'primary'}" onclick="aUserStatus(${u.id},${u.status === 1 ? 0 : 1})">${u.status === 1 ? '禁用' : '启用'}</button>` : '<span style="color:#bbb;font-size:12px;">当前登录</span>';
+      tr.innerHTML = `<td>${u.id}</td><td>${u.username}</td><td>${u.nickname}</td><td>${u.status === 1 ? '正常' : '禁用'}</td>` +
+        `<td>${chips || '<span style="color:#bbb;">无角色</span>'}<select class="role-sel" id="usel-${u.id}">${options}</select><button class="btn small primary" style="margin-left:6px;" onclick="aGrant(${u.id})">授予</button>　${stBtn}</td>`;
+      rows.appendChild(tr);
+    }
+  }
+  async function aGrant(userId) { const r = await API.post('/api/admin/users/' + userId + '/roles', { roleCode: document.getElementById('usel-' + userId).value }); if (r.code === 0) aUsers(); else alert(r.message); }
+  async function aRevoke(userId, code) { const r = await API.del('/api/admin/users/' + userId + '/roles/' + code); if (r.code === 0) aUsers(); else alert(r.message); }
+  async function aUserStatus(userId, s) { const r = await API.post('/api/admin/users/' + userId + '/status/' + s); if (r.code === 0) aUsers(); else alert(r.message); }
+
+  async function aRiders() {
+    const box = document.getElementById('adminBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/admin/riders');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = `<div class="card"><div class="section-title">骑手管理（拥有 rider 角色的用户 + 配送统计）</div>
+      <table class="tbl"><thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>手机号</th><th>状态</th><th>配送中</th><th>已完成</th><th>操作</th></tr></thead><tbody id="rRows"></tbody></table>
+      <div class="tip">骑手账号 = 用户 + rider 角色（RBAC 数据），在这里禁用即刻生效（登录/刷新 Token 都会被拒）。</div></div>`;
+    const rows = document.getElementById('rRows');
+    r.data.forEach(rd => {
+      const tr = document.createElement('tr');
+      const stBtn = rd.id !== USER_ID ? `<button class="btn small ${rd.status === 1 ? 'danger' : 'primary'}" onclick="aUserStatus(${rd.id},${rd.status === 1 ? 0 : 1})">${rd.status === 1 ? '禁用' : '启用'}</button>` : '—';
+      tr.innerHTML = `<td>${rd.id}</td><td>${rd.username}</td><td>${rd.nickname}</td><td>${rd.phone || '—'}</td><td>${rd.status === 1 ? '正常' : '禁用'}</td><td>${rd.deliveringCount}</td><td>${rd.finishedCount}</td><td>${stBtn}</td>`;
+      rows.appendChild(tr);
+    });
+  }
+
+  async function aOrders() {
+    const box = document.getElementById('adminBox');
+    box.innerHTML = '加载中…';
+    const r = await API.get('/api/admin/orders');
+    if (r.code !== 0) { box.innerHTML = deny(r.message); return; }
+    box.innerHTML = `<div class="card"><div class="section-title">平台订单（最新 100 笔）</div>
+      <table class="tbl"><thead><tr><th>订单号</th><th>用户</th><th>门店</th><th>状态</th><th>实付</th><th>下单时间</th></tr></thead><tbody id="oRows"></tbody></table></div>`;
+    const rows = document.getElementById('oRows');
+    r.data.forEach(o => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${o.orderNo}</td><td>${o.userId}</td><td>${o.merchantId}</td><td>${STATUS_TXT[o.status]}</td><td>¥${yuan(o.payAmount)}</td><td>${o.createTime}</td>`;
+      rows.appendChild(tr);
+    });
+  }
+
+  showTab('user');
+</script>
+</body>
+</html>

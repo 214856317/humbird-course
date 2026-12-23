@@ -1,0 +1,22 @@
+# 构建产物
+target/
+*.class
+*.jar
+!humbird-prototype/**/*.jar
+
+# IDE / 系统
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Docker 本机数据目录（容器卷，绝不入库）
+docker/
+
+# 日志
+*.log
+logs/
+
+# 课程临时产物
+node_modules/
