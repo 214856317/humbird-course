@@ -1,0 +1,13 @@
+server:
+  port: 8101
+
+spring:
+  application:
+    name: user-service-test       # 注册到 Nacos 的服务名；网关 lb://user-service 用的就是它
+
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: test
+        group: user
