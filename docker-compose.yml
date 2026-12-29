@@ -56,7 +56,7 @@ services:
   nacos:
     image: nacos/nacos-server:v2.3.2
     container_name: humbird-nacos
-    ports: ["8848:8848"]
+    ports: ["8848:8848", "9848:9848"]   # 9848=Nacos 2.x 客户端 gRPC 端口，缺它服务注册不上（控制台却正常，极易误判）
     environment:
       MODE: standalone
       NACOS_AUTH_ENABLE: "false"
