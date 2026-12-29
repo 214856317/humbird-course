@@ -12,7 +12,7 @@ import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.pay.enums.PayStatus;
 import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.pay.mapper.PaymentRecordMapper;
-import com.humbird.single.order.service.OrderFlowService;
+import com.humbird.single.order.service.OrderStateApi;
 import com.humbird.single.order.service.OrderNoGenerator;
 import com.humbird.single.pay.dto.PayNotifyRequest;
 import com.humbird.single.pay.gateway.MockPayGateway;
@@ -43,7 +43,7 @@ public class PayService {
 
     private final OrderMapper orderMapper;
     private final PaymentRecordMapper paymentRecordMapper;
-    private final OrderFlowService orderFlowService;
+    private final OrderStateApi orderStateApi;
     private final OrderNoGenerator orderNoGenerator;
     private final MockPayGateway mockPayGateway;
 
@@ -51,10 +51,10 @@ public class PayService {
 
     private final OrderPushService orderPushService;
 
-    public PayService(OrderMapper orderMapper, PaymentRecordMapper paymentRecordMapper, OrderFlowService orderFlowService, OrderNoGenerator orderNoGenerator, MockPayGateway mockPayGateway, MerchantMapper merchantMapper, OrderPushService orderPushService) {
+    public PayService(OrderMapper orderMapper, PaymentRecordMapper paymentRecordMapper, OrderStateApi orderStateApi, OrderNoGenerator orderNoGenerator, MockPayGateway mockPayGateway, MerchantMapper merchantMapper, OrderPushService orderPushService) {
         this.orderMapper = orderMapper;
         this.paymentRecordMapper = paymentRecordMapper;
-        this.orderFlowService = orderFlowService;
+        this.orderStateApi = orderStateApi;
         this.orderNoGenerator = orderNoGenerator;
         this.mockPayGateway = mockPayGateway;
         this.merchantMapper = merchantMapper;
@@ -181,8 +181,9 @@ public class PayService {
         }
         // ④ 状态联动：回调是唯一 0→1 入口，操作者=系统（OperatorType.SYSTEM）
         try {
-            Orders paid = orderFlowService.transition(order.getId(), OrderStatus.PAID.getCode(),
+            orderStateApi.transition(order.getId(), OrderStatus.PAID.getCode(),
                     OperatorType.SYSTEM.getCode(), null, "支付回调");
+            Orders paid = orderMapper.selectById(order.getId());
             paid.setPayTime(LocalDateTime.now());
             orderMapper.updateById(paid);
         } catch (BusinessException e) {

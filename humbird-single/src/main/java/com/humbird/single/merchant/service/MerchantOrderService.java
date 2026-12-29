@@ -14,7 +14,7 @@ import com.humbird.single.rider.mapper.DeliveryOrderMapper;
 import com.humbird.single.order.mapper.OrderItemMapper;
 import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.merchant.mapper.ProductSkuMapper;
-import com.humbird.single.order.service.OrderFlowService;
+import com.humbird.single.order.service.OrderStateApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -37,16 +37,16 @@ public class MerchantOrderService {
     private final OrderItemMapper orderItemMapper;
     private final DeliveryOrderMapper deliveryOrderMapper;
     private final ProductSkuMapper productSkuMapper;
-    private final OrderFlowService orderFlowService;
+    private final OrderStateApi orderStateApi;
 
     public MerchantOrderService(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
                                 DeliveryOrderMapper deliveryOrderMapper, ProductSkuMapper productSkuMapper,
-                                OrderFlowService orderFlowService) {
+                                OrderStateApi orderStateApi) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.deliveryOrderMapper = deliveryOrderMapper;
         this.productSkuMapper = productSkuMapper;
-        this.orderFlowService = orderFlowService;
+        this.orderStateApi = orderStateApi;
     }
 
     /**
@@ -55,7 +55,7 @@ public class MerchantOrderService {
     @Transactional
     public void accept(Long orderId, Merchant store, Long operatorId) {
         requireStoreOrder(orderId, store);
-        orderFlowService.transition(orderId, OrderStatus.ACCEPTED.getCode(),
+        orderStateApi.transition(orderId, OrderStatus.ACCEPTED.getCode(),
                 OperatorType.MERCHANT.getCode(), operatorId, "商家接单");
     }
 
@@ -68,7 +68,7 @@ public class MerchantOrderService {
     @Transactional
     public void ready(Long orderId, Merchant store, Long operatorId) {
         requireStoreOrder(orderId, store);
-        orderFlowService.transition(orderId, OrderStatus.READY.getCode(),
+        orderStateApi.transition(orderId, OrderStatus.READY.getCode(),
                 OperatorType.MERCHANT.getCode(), operatorId, "商家出餐完成");
 
         Orders order = orderMapper.selectById(orderId);
@@ -95,7 +95,7 @@ public class MerchantOrderService {
     @Transactional
     public void reject(Long orderId, Merchant store, Long operatorId) {
         requireStoreOrder(orderId, store);
-        orderFlowService.transition(orderId, OrderStatus.REFUNDING.getCode(),
+        orderStateApi.transition(orderId, OrderStatus.REFUNDING.getCode(),
                 OperatorType.MERCHANT.getCode(), operatorId, "商家拒单，转入退款");
     }
 
@@ -108,7 +108,7 @@ public class MerchantOrderService {
     public void auditRefund(Long orderId, Merchant store, Long operatorId, boolean approve) {
         requireStoreOrder(orderId, store);
         if (approve) {
-            boolean won = orderFlowService.transitionIfStatus(orderId,
+            boolean won = orderStateApi.transitionIfStatus(orderId,
                     OrderStatus.REFUNDING.getCode(), OrderStatus.REFUNDED.getCode(),
                     OperatorType.MERCHANT.getCode(), operatorId, "退款审核通过");
             if (!won) {
@@ -120,7 +120,7 @@ public class MerchantOrderService {
             productSkuMapper.releaseStock(item.getSkuId(), item.getQuantity());
         } else {
             // 驳回撞上"已被处理"属于并发审核被吸收，静默返回；通过分支必须抛——库存回滚必须挂在自己赢的 CAS 之下
-            orderFlowService.transitionIfStatus(orderId,
+            orderStateApi.transitionIfStatus(orderId,
                     OrderStatus.REFUNDING.getCode(), OrderStatus.PAID.getCode(),
                     OperatorType.MERCHANT.getCode(), operatorId, "退款审核驳回");
         }

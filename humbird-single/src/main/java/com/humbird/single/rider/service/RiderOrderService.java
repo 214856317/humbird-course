@@ -3,18 +3,18 @@ package com.humbird.single.rider.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
-import com.humbird.single.merchant.entity.Merchant;
-import com.humbird.single.merchant.mapper.MerchantMapper;
-import com.humbird.single.rider.entity.DeliveryOrder;
-import com.humbird.single.order.entity.Orders;
-import com.humbird.single.rider.enums.DeliveryStatus;
+import com.humbird.single.merchant.dto.MerchantBrief;
+import com.humbird.single.merchant.service.MerchantQueryApi;
+import com.humbird.single.order.dto.OrderSnapshot;
 import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
+import com.humbird.single.order.service.OrderQueryApi;
+import com.humbird.single.order.service.OrderStateApi;
+import com.humbird.single.rider.entity.DeliveryOrder;
+import com.humbird.single.rider.enums.DeliveryStatus;
 import com.humbird.single.rider.mapper.DeliveryOrderMapper;
-import com.humbird.single.order.mapper.OrderMapper;
-import com.humbird.single.order.service.OrderFlowService;
-import com.humbird.single.user.entity.User;
-import com.humbird.single.user.mapper.UserMapper;
+import com.humbird.single.user.dto.UserBrief;
+import com.humbird.single.user.service.UserQueryApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +29,9 @@ import java.util.Map;
  * 骑手端收口服务：抢单编排（两道卡）+ 抢单大厅/进行中配送/收入查询。
  * 控制器只做鉴权与转发，mapper 一律收进 service——查询也是业务（状态口径、数据拼装），
  * 散在控制器里就没法复用也没法测。
+ * 跨域依赖全部走契约接口（2A-02 拆分预演的落地版）：订单状态改走 OrderStateApi、
+ * 订单只读走 OrderQueryApi、骑手信息走 UserQueryApi、门店信息走 MerchantQueryApi——
+ * rider 包里不再出现任何别人家的 Mapper。拆分后这些接口的实现换成远程调用，本类一行不改。
  * 抢单两道卡挂同一事务，不可拆：
  * 第一道卡：配送单乐观锁署名（claimPool，WHERE status=待接单 定胜负）；
  * 第二道卡：orders 状态 CAS 跟随（transitionIfStatus 8→3，orders 是 source of truth）。
@@ -39,20 +42,20 @@ import java.util.Map;
 @Service
 public class RiderOrderService {
 
-    private final OrderMapper orderMapper;
     private final DeliveryOrderMapper deliveryOrderMapper;
-    private final OrderFlowService orderFlowService;
-    private final UserMapper userMapper;
-    private final MerchantMapper merchantMapper;
+    private final OrderQueryApi orderQueryApi;
+    private final OrderStateApi orderStateApi;
+    private final UserQueryApi userQueryApi;
+    private final MerchantQueryApi merchantQueryApi;
 
-    public RiderOrderService(OrderMapper orderMapper, DeliveryOrderMapper deliveryOrderMapper,
-                             OrderFlowService orderFlowService, UserMapper userMapper,
-                             MerchantMapper merchantMapper) {
-        this.orderMapper = orderMapper;
+    public RiderOrderService(DeliveryOrderMapper deliveryOrderMapper,
+                             OrderQueryApi orderQueryApi, OrderStateApi orderStateApi,
+                             UserQueryApi userQueryApi, MerchantQueryApi merchantQueryApi) {
         this.deliveryOrderMapper = deliveryOrderMapper;
-        this.orderFlowService = orderFlowService;
-        this.userMapper = userMapper;
-        this.merchantMapper = merchantMapper;
+        this.orderQueryApi = orderQueryApi;
+        this.orderStateApi = orderStateApi;
+        this.userQueryApi = userQueryApi;
+        this.merchantQueryApi = merchantQueryApi;
     }
 
     /**
@@ -67,12 +70,12 @@ public class RiderOrderService {
                 .orderByDesc(DeliveryOrder::getId));
         List<Map<String, Object>> result = new ArrayList<>();
         for (DeliveryOrder d : pool) {
-            Orders o = orderMapper.selectById(d.getOrderId());
+            OrderSnapshot o = orderQueryApi.getOrder(d.getOrderId());
             // 死记录防线：订单已被超时关单等场景不再处于"已出餐"，池记录残留时大厅不展示（资格兜底在 grab 的 CAS）
             if (o == null || o.getStatus() != OrderStatus.READY.getCode()) {
                 continue;
             }
-            Merchant store = merchantMapper.selectById(o.getMerchantId());
+            MerchantBrief store = merchantQueryApi.getMerchant(o.getMerchantId());
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", o.getId());
             m.put("orderNo", o.getOrderNo());
@@ -91,13 +94,13 @@ public class RiderOrderService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void grab(Long orderId, Long riderId) {
-        Orders order = orderMapper.selectById(orderId);
+        OrderSnapshot order = orderQueryApi.getOrder(orderId);
         if (order == null) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
 
         // 第一道卡：只有"待接单"的池记录才允许署名——影响行数就是胜负判定
-        User rider = userMapper.selectById(riderId);
+        UserBrief rider = userQueryApi.getRider(riderId);
         int rows = deliveryOrderMapper.claimPool(orderId, riderId,
                 rider == null ? "" : rider.getNickname(),
                 rider == null ? "" : rider.getPhone());
@@ -106,7 +109,7 @@ public class RiderOrderService {
         }
 
         // 第二道卡：orders 状态 CAS 跟随（source of truth）；输了抛错整体回滚（署名一并撤销）
-        boolean won = orderFlowService.transitionIfStatus(orderId,
+        boolean won = orderStateApi.transitionIfStatus(orderId,
                 OrderStatus.READY.getCode(), OrderStatus.DELIVERING.getCode(),
                 OperatorType.RIDER.getCode(), riderId, "骑手抢单");
         if (!won) {
@@ -128,7 +131,7 @@ public class RiderOrderService {
                 .orderByDesc(DeliveryOrder::getId));
         List<Map<String, Object>> result = new ArrayList<>();
         for (DeliveryOrder d : deliveries) {
-            Orders order = orderMapper.selectById(d.getOrderId());
+            OrderSnapshot order = orderQueryApi.getOrder(d.getOrderId());
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("deliveryId", d.getId());
             m.put("orderId", d.getOrderId());
@@ -158,7 +161,7 @@ public class RiderOrderService {
         delivery.setStatus(DeliveryStatus.FINISHED.getCode());
         delivery.setFinishTime(LocalDateTime.now());
         deliveryOrderMapper.updateById(delivery);
-        orderFlowService.transition(orderId, OrderStatus.COMPLETED.getCode(),
+        orderStateApi.transition(orderId, OrderStatus.COMPLETED.getCode(),
                 OperatorType.RIDER.getCode(), riderId, "骑手送达");
     }
 
@@ -170,8 +173,7 @@ public class RiderOrderService {
                 .eq(DeliveryOrder::getRiderId, riderId)
                 .eq(DeliveryOrder::getStatus, DeliveryStatus.FINISHED.getCode()))
                 .stream().map(DeliveryOrder::getOrderId).toList();
-        long total = myOrderIds.isEmpty() ? 0
-                : orderMapper.selectBatchIds(myOrderIds).stream().mapToLong(Orders::getPayAmount).sum();
+        long total = orderQueryApi.getOrders(myOrderIds).stream().mapToLong(OrderSnapshot::getPayAmount).sum();
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("finishedCount", myOrderIds.size());
         data.put("totalAmount", total);
