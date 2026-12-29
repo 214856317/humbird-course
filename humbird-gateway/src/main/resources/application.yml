@@ -8,13 +8,17 @@ spring:
     nacos:
       discovery:
         server-addr: 127.0.0.1:8848
+        namespace: test        # 与服务提供者一致
+        group: user            # 与服务提供者一致
     gateway:
       routes:
         # 2A-02 演示：先只放用户服务；其余路由在 2A-03 起随拆刀逐条增加
         - id: user-route
-          uri: lb://user-service     # lb = 按服务名从 Nacos 找健康实例，不写 IP
+          uri: lb://user-service-test     # lb = 按服务名从 Nacos 找健康实例，不写 IP
           predicates:
             - Path=/api/user/**
+#          filters:
+#            - name:
         # 2A-03 起逐条启用（先注释占位，让学生看到"加服务=加一条路由"）
         # - id: merchant-route
         #   uri: lb://merchant-service
