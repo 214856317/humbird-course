@@ -1,0 +1,38 @@
+server:
+  port: 8080          # 统一大门沿用单体端口：前端只需换地址，不改路径
+
+spring:
+  application:
+    name: humbird-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+    gateway:
+      routes:
+        # 2A-02 演示：先只放用户服务；其余路由在 2A-03 起随拆刀逐条增加
+        - id: user-route
+          uri: lb://user-service     # lb = 按服务名从 Nacos 找健康实例，不写 IP
+          predicates:
+            - Path=/api/user/**
+        # 2A-03 起逐条启用（先注释占位，让学生看到"加服务=加一条路由"）
+        # - id: merchant-route
+        #   uri: lb://merchant-service
+        #   predicates:
+        #     - Path=/api/merchant/**,/api/browse/**
+        # - id: order-route
+        #   uri: lb://order-service
+        #   predicates:
+        #     - Path=/api/orders/**,/api/order/**
+        # - id: pay-route
+        #   uri: lb://pay-service
+        #   predicates:
+        #     - Path=/api/pay/**
+        # - id: rider-route
+        #   uri: lb://rider-service
+        #   predicates:
+        #     - Path=/api/rider/**
+
+logging:
+  level:
+    com.humbird.gateway: info
