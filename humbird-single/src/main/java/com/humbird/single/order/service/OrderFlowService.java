@@ -57,17 +57,28 @@ public class OrderFlowService {
         return order;
     }
 
-    /*
-     * 原子条件流转： CAS 先行判断
+    /**
+     * 原子条件流转（CAS）：把"当前状态是否等于 fromStatus"的判断下推进 UPDATE 的 WHERE 条件，
+     * 校验和写入在数据库行锁内一步完成，天然定胜负、防并发重复操作。
+     * 与 transition 的分工：transition 先查后改，判断和写入之间有窗口，适合无竞争的确定性流转；
+     * 本方法适合并发敏感、必须定胜负的场景——退款审核（两个管理员同时点通过，赢家才回滚库存）、
+     * 超时关单 vs 支付回调赛跑、骑手抢单。
+     * 注意：合法性由调用方断言 fromStatus（不查 canTransitTo 状态机表），fromStatus 传错即 0 行失败。
+     * rows=0 时不区分"订单不存在"和"状态不匹配"，统一返回 false——
+     * 是静默吸收（如退款驳回撞上已处理）还是转抛业务异常，由调用方按场景决定。
+     * @return true = CAS 抢到流转（本事务内已更新 + 留痕）；false = 状态不匹配（含订单不存在 / 已被并发操作抢先）
      */
     @Transactional
     public boolean transitionIfStatus(Long orderId, int fromStatus, int toStatus, int operatorType, Long operatorId, String remark) {
+        // CAS：update ... where id = ? and status = ?，返回影响行数即胜负（1 = 赢，0 = 输）
         int rows = orderMapper.casStatus(orderId, fromStatus, toStatus);
 
-        if(rows  ==0 ) {
+        if (rows == 0) {
+            // 状态已被别人改掉（或订单不存在）：不动库存、不写日志，把裁决权还给调用方
             return false;
         }
 
+        // 只有赢家才走到这里，fromStatus 与 DB 实际旧值必然一致，日志不会说谎
         OrderStateLog log = new OrderStateLog();
         log.setOrderId(orderId);
         log.setFromStatus(fromStatus);

@@ -19,7 +19,7 @@ public interface OrderMapper extends BaseMapper<Orders> {
      * @return
      */
     @Update("update orders set status = #{toStatus} , update_time = NOW()" +
-            "where id = #{id} and status = #{fromStatus}")
+            " where id = #{id} and status = #{fromStatus}")
     int casStatus(@Param("id")Long id, @Param("fromStatus") int fromStatus, @Param("toStatus") int toStatus);
 
 }
