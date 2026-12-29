@@ -6,22 +6,26 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
+/**
+ * SKU Mapper（商家域）。
+ * ADR-06 之后本 Mapper 不再碰库存：stock/locked_stock 已拆到订单域 inventory 表
+ * （见 InventoryMapper），product_sku 只剩展示口径的 sales——而 sales 的唯一写入方
+ * 是商家域，所以增减入口收口在这里，由 ProductStatsApi 契约对外提供。
+ */
 @Mapper
 public interface ProductSkuMapper extends BaseMapper<ProductSku> {
 
     /**
-     * 条件更新预扣库存（乐观锁）：判定与扣减同一条原子 SQL，无"先查后改"窗口期。
-     * 影响行数 = 0 即库存不足 / 已下架，调用方抛 4004。
+     * 加销量（订单域下单锁定时经 ProductStatsApi 调用，进程内同事务）。
+     * 拆分后本 SQL 退居商家服务内部，由销量事件消费者触发。
      */
-    @Update("UPDATE product_sku SET locked_stock = locked_stock + #{qty}, sales = sales + #{qty} "
-            + "WHERE id = #{skuId} AND status = 1 AND stock - locked_stock >= #{qty}")
-    int lockStock(@Param("skuId") Long skuId, @Param("qty") Integer qty);
+    @Update("UPDATE product_sku SET sales = sales + #{qty} WHERE id = #{skuId}")
+    int increaseSales(@Param("skuId") Long skuId, @Param("qty") Integer qty);
 
     /**
-     * 释放预扣库存（取消订单退座）：锁定与销量一起回退——销量口径 = 有效下单量
-     * （下单加、取消减，"取消 = 这单没发生过"，对账自洽）。GREATEST 防负数兜底。
+     * 减销量（取消/关单/退款释放时调用）。GREATEST 防负数兜底。
+     * 销量口径 = 有效下单量（下单加、取消减，"取消 = 这单没发生过"，对账自洽）。
      */
-    @Update("UPDATE product_sku SET locked_stock = GREATEST(locked_stock - #{qty}, 0), "
-            + "sales = GREATEST(sales - #{qty}, 0) WHERE id = #{skuId}")
-    int releaseStock(@Param("skuId") Long skuId, @Param("qty") Integer qty);
+    @Update("UPDATE product_sku SET sales = GREATEST(sales - #{qty}, 0) WHERE id = #{skuId}")
+    int decreaseSales(@Param("skuId") Long skuId, @Param("qty") Integer qty);
 }

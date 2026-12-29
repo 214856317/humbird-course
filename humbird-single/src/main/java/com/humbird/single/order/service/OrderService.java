@@ -13,11 +13,13 @@ import com.humbird.single.merchant.entity.ProductSpu;
 import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.merchant.enums.ProductStatus;
+import com.humbird.single.order.mapper.InventoryMapper;
 import com.humbird.single.order.mapper.OrderItemMapper;
 import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.order.mapper.OrderStateLogMapper;
 import com.humbird.single.merchant.mapper.ProductSkuMapper;
 import com.humbird.single.merchant.mapper.ProductSpuMapper;
+import com.humbird.single.merchant.service.ProductStatsApi;
 import com.humbird.single.order.mq.OrderCloseMessage;
 import com.humbird.single.order.mq.OrderCloseProducer;
 import com.humbird.single.user.entity.Address;
@@ -41,6 +43,8 @@ public class OrderService {
 
     private final ProductSkuMapper productSkuMapper;
     private final ProductSpuMapper productSpuMapper;
+    private final InventoryMapper inventoryMapper;
+    private final ProductStatsApi productStatsApi;
     private final AddressMapper addressMapper;
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
@@ -54,6 +58,7 @@ public class OrderService {
     private final OrderCloseProducer orderCloseProducer;
 
     public OrderService(ProductSkuMapper productSkuMapper, ProductSpuMapper productSpuMapper,
+                        InventoryMapper inventoryMapper, ProductStatsApi productStatsApi,
                         AddressMapper addressMapper, OrderMapper orderMapper,
                         OrderItemMapper orderItemMapper, OrderStateLogMapper stateLogMapper,
                         OrderFlowService orderFlowService,
@@ -61,6 +66,8 @@ public class OrderService {
                         OrderCoreService orderCoreService, OrderCloseProducer orderCloseProducer) {
         this.productSkuMapper = productSkuMapper;
         this.productSpuMapper = productSpuMapper;
+        this.inventoryMapper = inventoryMapper;
+        this.productStatsApi = productStatsApi;
         this.addressMapper = addressMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
@@ -144,11 +151,13 @@ public class OrderService {
         }
         orderFlowService.transition(orderId, OrderStatus.CANCELLED.getCode(),
                 OperatorType.USER.getCode(), userId, "用户取消");
-        // 退座：把预扣的锁定库存和销量一起还回去（销量口径=有效下单量；简易版一单一明细，取首条即可）
+        // 退座：inventory 释放锁定库存（订单域本地写）+ 销量经商家域契约同步减（销量口径=有效下单量；
+        // 简易版一单一明细，取首条即可）
         OrderItem item = orderItemMapper.selectOne(Wrappers.<OrderItem>lambdaQuery()
                 .eq(OrderItem::getOrderId, orderId)
                 .last("LIMIT 1"));
-        productSkuMapper.releaseStock(item.getSkuId(), item.getQuantity());
+        inventoryMapper.releaseStock(item.getSkuId(), item.getQuantity());
+        productStatsApi.subtractSales(item.getSkuId(), item.getQuantity());
     }
 
 
@@ -164,7 +173,8 @@ public class OrderService {
                 .eq(OrderItem::getOrderId, orderId)
                 .last("LIMIT 1"));
         if (item != null) {
-            productSkuMapper.releaseStock(item.getSkuId(), item.getQuantity());
+            inventoryMapper.releaseStock(item.getSkuId(), item.getQuantity());
+            productStatsApi.subtractSales(item.getSkuId(), item.getQuantity());
         }
         return true;
     }

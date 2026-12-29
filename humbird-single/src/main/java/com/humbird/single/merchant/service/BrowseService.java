@@ -17,6 +17,7 @@ import com.humbird.single.merchant.mapper.ProductCategoryMapper;
 import com.humbird.single.merchant.mapper.ProductSkuMapper;
 import com.humbird.single.merchant.mapper.ProductSpuMapper;
 import com.humbird.single.merchant.mapper.SkuAttrRelationMapper;
+import com.humbird.single.order.service.InventoryApi;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -44,11 +45,13 @@ public class BrowseService {
     private final AttrValueMapper attrValueMapper;
     private final SkuAttrRelationMapper skuAttrMapper;
     private final MenuCacheService menuCache;
+    private final InventoryApi inventoryApi;
 
     public BrowseService(MerchantMapper merchantMapper, ProductCategoryMapper categoryMapper,
                          ProductSpuMapper spuMapper, ProductSkuMapper skuMapper,
                          AttrKeyMapper attrKeyMapper, AttrValueMapper attrValueMapper,
-                         SkuAttrRelationMapper skuAttrMapper, MenuCacheService menuCache) {
+                         SkuAttrRelationMapper skuAttrMapper, MenuCacheService menuCache,
+                         InventoryApi inventoryApi) {
         this.merchantMapper = merchantMapper;
         this.categoryMapper = categoryMapper;
         this.spuMapper = spuMapper;
@@ -57,6 +60,7 @@ public class BrowseService {
         this.attrValueMapper = attrValueMapper;
         this.skuAttrMapper = skuAttrMapper;
         this.menuCache = menuCache;
+        this.inventoryApi = inventoryApi;
     }
 
     /** 门店列表：只出审核通过且营业中的店。 */
@@ -158,7 +162,7 @@ public class BrowseService {
                     skuMap.put("skuId", sku.getId());
                     skuMap.put("name", sku.getName());
                     skuMap.put("price", sku.getPrice());
-                    skuMap.put("stock", sku.getStock() - sku.getLockedStock());
+                    skuMap.put("stock", inventoryApi.getAvailable(sku.getId()));
                     skuMap.put("sales", sku.getSales());
                     skuMap.put("status", sku.getStatus());
                     skuMap.put("attributes", attrsBySku.getOrDefault(sku.getId(), Map.of()));

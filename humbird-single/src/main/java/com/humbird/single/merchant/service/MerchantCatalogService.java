@@ -20,6 +20,7 @@ import com.humbird.single.merchant.mapper.ProductCategoryMapper;
 import com.humbird.single.merchant.mapper.ProductSkuMapper;
 import com.humbird.single.merchant.mapper.ProductSpuMapper;
 import com.humbird.single.merchant.mapper.SkuAttrRelationMapper;
+import com.humbird.single.order.service.InventoryApi;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -44,11 +45,13 @@ public class MerchantCatalogService {
     private final SkuAttrRelationMapper skuAttrMapper;
     private final MerchantStoreService storeService;
     private final MenuCacheService menuCache;
+    private final InventoryApi inventoryApi;
 
     public MerchantCatalogService(ProductCategoryMapper categoryMapper, ProductSpuMapper spuMapper,
                                   ProductSkuMapper skuMapper, AttrKeyMapper attrKeyMapper,
                                   AttrValueMapper attrValueMapper, SkuAttrRelationMapper skuAttrMapper,
-                                  MerchantStoreService storeService, MenuCacheService menuCache) {
+                                  MerchantStoreService storeService, MenuCacheService menuCache,
+                                  InventoryApi inventoryApi) {
         this.categoryMapper = categoryMapper;
         this.spuMapper = spuMapper;
         this.skuMapper = skuMapper;
@@ -57,6 +60,7 @@ public class MerchantCatalogService {
         this.skuAttrMapper = skuAttrMapper;
         this.storeService = storeService;
         this.menuCache = menuCache;
+        this.inventoryApi = inventoryApi;
     }
 
     /**
@@ -140,7 +144,7 @@ public class MerchantCatalogService {
                 sm.put("skuId", sku.getId());
                 sm.put("name", sku.getName());
                 sm.put("price", sku.getPrice());
-                sm.put("stock", sku.getStock());
+                sm.put("stock", inventoryApi.getAvailable(sku.getId()));
                 sm.put("sales", sku.getSales());
                 sm.put("status", sku.getStatus());
                 sm.put("attributes", attrsBySku.getOrDefault(sku.getId(), Map.of()));
@@ -197,9 +201,11 @@ public class MerchantCatalogService {
         sku.setSpuId(req.getSpuId());
         sku.setName(req.getName());
         sku.setPrice(req.getPrice());
-        sku.setStock(req.getStock());
         sku.setStatus(ProductStatus.ON_SHELF.getCode());
         skuMapper.insert(sku);
+        // 库存初始化走库存契约（ADR-06：库存归订单域，商家域只发起"建库存行"）；
+        // 进程内同事务，拆分后即 order-service 的远程调用
+        inventoryApi.create(sku.getId(), req.getStock());
         upsertSkuAttrs(req.getSpuId(), sku.getId(), req.getAttrs());
         menuCache.evict(store.getId());
         return sku.getId();

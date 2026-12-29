@@ -13,7 +13,7 @@ import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.rider.mapper.DeliveryOrderMapper;
 import com.humbird.single.order.mapper.OrderItemMapper;
 import com.humbird.single.order.mapper.OrderMapper;
-import com.humbird.single.merchant.mapper.ProductSkuMapper;
+import com.humbird.single.order.service.InventoryApi;
 import com.humbird.single.order.service.OrderStateApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -36,16 +36,18 @@ public class MerchantOrderService {
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final DeliveryOrderMapper deliveryOrderMapper;
-    private final ProductSkuMapper productSkuMapper;
+    private final InventoryApi inventoryApi;
+    private final ProductStatsApi productStatsApi;
     private final OrderStateApi orderStateApi;
 
     public MerchantOrderService(OrderMapper orderMapper, OrderItemMapper orderItemMapper,
-                                DeliveryOrderMapper deliveryOrderMapper, ProductSkuMapper productSkuMapper,
-                                OrderStateApi orderStateApi) {
+                                DeliveryOrderMapper deliveryOrderMapper, InventoryApi inventoryApi,
+                                ProductStatsApi productStatsApi, OrderStateApi orderStateApi) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.deliveryOrderMapper = deliveryOrderMapper;
-        this.productSkuMapper = productSkuMapper;
+        this.inventoryApi = inventoryApi;
+        this.productStatsApi = productStatsApi;
         this.orderStateApi = orderStateApi;
     }
 
@@ -117,7 +119,9 @@ public class MerchantOrderService {
             OrderItem item = orderItemMapper.selectOne(Wrappers.<OrderItem>lambdaQuery()
                     .eq(OrderItem::getOrderId, orderId)
                     .last("LIMIT 1"));
-            productSkuMapper.releaseStock(item.getSkuId(), item.getQuantity());
+            // 退款回滚走库存契约（库存表归订单域，ADR-06）+ 销量契约——商家域不再直碰别人家的 Mapper
+            inventoryApi.release(item.getSkuId(), item.getQuantity());
+            productStatsApi.subtractSales(item.getSkuId(), item.getQuantity());
         } else {
             // 驳回撞上"已被处理"属于并发审核被吸收，静默返回；通过分支必须抛——库存回滚必须挂在自己赢的 CAS 之下
             orderStateApi.transitionIfStatus(orderId,

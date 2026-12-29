@@ -25,13 +25,7 @@ public class ProductSku {
     /** 售价（分） */
     private Long price;
 
-    /** 总库存（防超卖主战场） 100 个 */
-    private Integer stock;
-
-    /** 锁定库存（下单未支付占用，可售 = stock - locked_stock）lockedStock = lockedStock +  5  */
-    private Integer lockedStock;
-
-    /** 月销量 */
+    /** 月销量（展示口径；库存已按 ADR-06 拆到订单域 inventory 表，本表不再存 stock/locked_stock） */
     private Integer sales;
 
     /** 1 上架 0 下架 2 售罄 */
