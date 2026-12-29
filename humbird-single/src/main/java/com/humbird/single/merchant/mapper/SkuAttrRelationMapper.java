@@ -1,7 +1,7 @@
-package com.humbird.single.order.mapper;
+package com.humbird.single.merchant.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.humbird.single.order.entity.SkuAttrRelation;
+import com.humbird.single.merchant.entity.SkuAttrRelation;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

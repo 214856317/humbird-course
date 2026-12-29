@@ -1,7 +1,7 @@
-package com.humbird.single.order.mapper;
+package com.humbird.single.pay.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.humbird.single.order.entity.PaymentRecord;
+import com.humbird.single.pay.entity.PaymentRecord;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

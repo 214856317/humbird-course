@@ -1,4 +1,4 @@
-package com.humbird.single.order.entity;
+package com.humbird.single.merchant.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;

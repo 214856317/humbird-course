@@ -1,4 +1,4 @@
-package com.humbird.single.storage;
+package com.humbird.single.merchant.storage;
 
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;

@@ -12,7 +12,7 @@ import com.humbird.single.merchant.service.MerchantCatalogService;
 import com.humbird.single.merchant.service.MerchantOrderService;
 import com.humbird.single.merchant.service.MerchantStoreService;
 import com.humbird.single.order.entity.Orders;
-import com.humbird.single.storage.OssStorageService;
+import com.humbird.single.merchant.storage.OssStorageService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

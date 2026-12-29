@@ -1,4 +1,4 @@
-package com.humbird.single.order.enums;
+package com.humbird.single.merchant.enums;
 
 /**
  * 商品状态（product_spu.status / product_sku.status / product_category.status 取值）。

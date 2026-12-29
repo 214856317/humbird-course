@@ -51,6 +51,9 @@ logging:
     console: "%d{HH:mm:ss.SSS} [%thread] %-5level [traceId=%X{traceId}] %logger{36} - %msg%n"
   level:
     com.humbird.single.order.mapper: debug
+    com.humbird.single.merchant.mapper: debug
+    com.humbird.single.pay.mapper: debug
+    com.humbird.single.rider.mapper: debug
 
 
 

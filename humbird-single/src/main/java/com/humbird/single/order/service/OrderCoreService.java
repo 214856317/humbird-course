@@ -6,7 +6,7 @@ import com.humbird.single.order.entity.OrderItem;
 import com.humbird.single.order.entity.Orders;
 import com.humbird.single.order.mapper.OrderItemMapper;
 import com.humbird.single.order.mapper.OrderMapper;
-import com.humbird.single.order.mapper.ProductSkuMapper;
+import com.humbird.single.merchant.mapper.ProductSkuMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

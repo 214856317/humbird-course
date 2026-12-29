@@ -1,4 +1,4 @@
-package com.humbird.single.order.enums;
+package com.humbird.single.pay.enums;
 
 /**
  * 支付流水状态（payment_record.status 取值）。
