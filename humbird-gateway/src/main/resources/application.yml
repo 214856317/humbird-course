@@ -20,7 +20,15 @@ spring:
             - name: Role
               args:
                 roles: rider                 # 这条路由只要骑手——网关统一裁决
-        - id: single-route                    # 第二条：默认——除骑手外的接口全走单体
+        - id: single-page-route               # 页面与静态资源：单体继续当"页面服务器"，但从网关进
+          uri: lb://humbird-single
+          predicates:
+            - Path=/,/*.html,/css/**,/js/**,/favicon.ico
+        - id: single-ws-route                 # 商家新订单 WebSocket 推送：握手带 token 查询参数，网关只转发
+          uri: lb://humbird-single
+          predicates:
+            - Path=/ws/**
+        - id: single-route                    # 最后一条：默认——除骑手外的接口全走单体
           uri: lb://humbird-single            # 三处一致：单体 yml 里的服务名
           predicates:
             - Path=/api/**

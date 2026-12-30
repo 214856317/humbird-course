@@ -27,6 +27,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
+        if (!path.startsWith("/api/")) {
+            // 大门只设防业务接口：页面 / 静态资源 / WebSocket 握手（自带 token 参数）直接放行
+            return chain.filter(exchange);
+        }
         if (WHITE_LIST.stream().anyMatch(path::startsWith)) {
             return chain.filter(exchange);   // 拿 token 的接口本身不放验
         }
