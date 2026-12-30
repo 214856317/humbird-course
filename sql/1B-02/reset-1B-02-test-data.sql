@@ -1,8 +1,8 @@
--- =====================================================================
+﻿-- =====================================================================
 -- reset-1B-02-test-data.sql — 清理全链路联调产生的订单测试数据（2026-12-02）
 -- 用途：联调完成后把订单链路归零，回到 1B-02 课前态；商品/门店/规格数据保留
 -- 范围：orders / order_item / order_state_log / delivery_order / payment_record 全清
---       inventory.locked_stock 归零；月售 sales 恢复种子值
+--       product_sku.locked_stock 归零；月售 sales 恢复种子值
 -- 可选段：删除联调临时账号 testpay01 及其地址（不需要就整段注释）
 -- 幂等：DELETE/TRUNCATE 可重复执行
 -- =====================================================================
@@ -14,8 +14,8 @@ DELETE FROM delivery_order;
 DELETE FROM payment_record;
 DELETE FROM orders;
 
--- 2. SKU 库存占用归零（下单锁定的 locked_stock 随订单删除一并释放；库存表 inventory 归订单域，ADR-06）
-UPDATE inventory SET locked_stock = 0;
+-- 2. SKU 库存占用归零（下单锁定的 locked_stock 随订单删除一并释放）
+UPDATE product_sku SET locked_stock = 0;
 
 -- 3. 月售 sales 恢复种子值（下单成功会累加 sales，联调后回位）
 UPDATE product_sku SET sales = 321 WHERE id = 8301;
