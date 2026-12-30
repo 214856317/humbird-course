@@ -5,13 +5,19 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
 
+/**
+ * 只在 Servlet 栈装配（单体/fulfillment）：WebFlux 的网关 classpath 没有 jakarta.servlet.*，
+ * 不加条件会被组件扫描解析父类时 FileNotFoundException 打挂。
+ */
 @Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class InternalTokenFilter extends OncePerRequestFilter {
 
     @Value("${humbird.internal-token}")
