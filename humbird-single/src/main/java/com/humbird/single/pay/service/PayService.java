@@ -3,21 +3,20 @@ package com.humbird.single.pay.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
-import com.humbird.single.merchant.entity.Merchant;
-import com.humbird.single.merchant.mapper.MerchantMapper;
-import com.humbird.single.order.entity.Orders;
+import com.humbird.single.merchant.dto.MerchantBrief;
+import com.humbird.single.merchant.service.MerchantQueryApi;
+import com.humbird.single.order.dto.OrderSnapshot;
 import com.humbird.single.pay.entity.PaymentRecord;
-import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.pay.enums.PayStatus;
-import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.pay.mapper.PaymentRecordMapper;
-import com.humbird.single.order.service.OrderStateApi;
 import com.humbird.single.order.service.OrderNoGenerator;
+import com.humbird.single.order.service.OrderQueryApi;
+import com.humbird.single.order.service.OrderStateApi;
 import com.humbird.single.pay.dto.PayNotifyRequest;
 import com.humbird.single.pay.gateway.MockPayGateway;
 import com.humbird.single.pay.util.PaySignUtil;
-import com.humbird.single.ws.OrderPushService;
+import com.humbird.single.ws.OrderNotifyApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
@@ -32,6 +31,8 @@ import java.util.TreeMap;
  * 支付链路编排：create 建流水 + 调网关统一下单 → 收银台收款 → notify 回调三防线（验签/金额/幂等）→ 状态联动。
  * 纪律：回调是唯一允许 0→1 的入口（旧"点按钮即支付"已下线）；
  * 流水表是"钱的账"，订单表是"单的账"，联动就是让两本账对上。
+ * 域边界（粘连点 2 收口后）：订单一律经 OrderQueryApi 拿快照；改状态只能走 OrderStateApi.markPaid
+ * （payTime 是支付域的事实，由这里传给订单域落库）；推送走 OrderNotifyApi，不摸任何别域 Mapper。
  */
 @Slf4j
 @Service
@@ -41,24 +42,25 @@ public class PayService {
     @Value("${pay.merchant-key}")
     private String merchantKey;
 
-    private final OrderMapper orderMapper;
     private final PaymentRecordMapper paymentRecordMapper;
+    private final OrderQueryApi orderQueryApi;
     private final OrderStateApi orderStateApi;
     private final OrderNoGenerator orderNoGenerator;
     private final MockPayGateway mockPayGateway;
+    private final MerchantQueryApi merchantQueryApi;
+    private final OrderNotifyApi orderNotifyApi;
 
-    private final MerchantMapper merchantMapper;
-
-    private final OrderPushService orderPushService;
-
-    public PayService(OrderMapper orderMapper, PaymentRecordMapper paymentRecordMapper, OrderStateApi orderStateApi, OrderNoGenerator orderNoGenerator, MockPayGateway mockPayGateway, MerchantMapper merchantMapper, OrderPushService orderPushService) {
-        this.orderMapper = orderMapper;
+    public PayService(PaymentRecordMapper paymentRecordMapper, OrderQueryApi orderQueryApi,
+                      OrderStateApi orderStateApi, OrderNoGenerator orderNoGenerator,
+                      MockPayGateway mockPayGateway, MerchantQueryApi merchantQueryApi,
+                      OrderNotifyApi orderNotifyApi) {
         this.paymentRecordMapper = paymentRecordMapper;
+        this.orderQueryApi = orderQueryApi;
         this.orderStateApi = orderStateApi;
         this.orderNoGenerator = orderNoGenerator;
         this.mockPayGateway = mockPayGateway;
-        this.merchantMapper = merchantMapper;
-        this.orderPushService = orderPushService;
+        this.merchantQueryApi = merchantQueryApi;
+        this.orderNotifyApi = orderNotifyApi;
     }
 
     /**
@@ -68,7 +70,7 @@ public class PayService {
      * 收银台凭证是网关发的（prepay 思想）——前端唤起的是网关的窗口，不是我们的页面。
      */
     public Map<String, Object> create(Long orderId, Long userId) {
-        Orders order = orderMapper.selectById(orderId);
+        OrderSnapshot order = orderQueryApi.getOrder(orderId);
         if (order == null || !order.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
@@ -119,9 +121,7 @@ public class PayService {
     /** 支付状态查询：回调丢失时前端轮询的兜底入口。 */
     public PaymentRecord status(String payNo, Long userId) {
         PaymentRecord record = requireRecord(payNo);
-        Orders order = orderMapper.selectOne(Wrappers.<Orders>lambdaQuery()
-                .eq(Orders::getOrderNo, record.getOrderNo())
-                .last("LIMIT 1"));
+        OrderSnapshot order = orderQueryApi.getByOrderNo(record.getOrderNo());
         if (order == null || !order.getUserId().equals(userId)) {
             throw new BusinessException(ErrorCode.ORDER_NOT_FOUND);
         }
@@ -159,9 +159,7 @@ public class PayService {
             return false;
         }
         // ② 金额校验：回调金额与订单实付金额逐分比对
-        Orders order = orderMapper.selectOne(Wrappers.<Orders>lambdaQuery()
-                .eq(Orders::getOrderNo, record.getOrderNo())
-                .last("LIMIT 1"));
+        OrderSnapshot order = orderQueryApi.getByOrderNo(record.getOrderNo());
         if (order == null || !req.getAmount().equals(order.getPayAmount())) {
             // 已成功的流水不允许被翻成失败：应答 fail 让网关重发核验，但账不动，留人工排查
             if (record.getStatus() == PayStatus.SUCCESS.getCode()) {
@@ -179,17 +177,14 @@ public class PayService {
             log.info("[支付回调] 重复通知，已忽略：payNo={}", req.getPayNo());
             return true;
         }
-        // ④ 状态联动：回调是唯一 0→1 入口，操作者=系统（OperatorType.SYSTEM）
+        // ④ 状态联动：回调是唯一 0→1 入口。markPaid = 状态机流转 + 回写 pay_time（同一事务，
+        // 都在订单域内完成——pay 域不再直写 orders 表）；操作者=系统（OperatorType.SYSTEM）
         try {
-            orderStateApi.transition(order.getId(), OrderStatus.PAID.getCode(),
-                    OperatorType.SYSTEM.getCode(), null, "支付回调");
-            Orders paid = orderMapper.selectById(order.getId());
-            paid.setPayTime(LocalDateTime.now());
-            orderMapper.updateById(paid);
+            orderStateApi.markPaid(order.getId(), LocalDateTime.now());
         } catch (BusinessException e) {
             // 状态机拒绝：先查订单现状态再定性，不能一刀切当幂等——
             // 已是"已支付"= 并发回调已被处理，按幂等吸收；否则（如订单已取消）= 收款成功但单没成，差错留对账
-            Orders current = orderMapper.selectById(order.getId());
+            OrderSnapshot current = orderQueryApi.getOrder(order.getId());
             if (current != null && current.getStatus().equals(OrderStatus.PAID.getCode())) {
                 log.info("[支付回调] 状态机拒绝（并发回调已被处理），按幂等应答：payNo={}", req.getPayNo());
             } else {
@@ -202,14 +197,12 @@ public class PayService {
         record.setCallbackTime(LocalDateTime.now());
         paymentRecordMapper.updateById(record);
 
-        Merchant merchant = merchantMapper.selectById(order.getMerchantId());
-        if(merchant != null) {
-            orderPushService.pushAfterCommit(merchant.getUserId(), Map.of(
-                    "event","NEW_ORDER",
-                    "orderId", order.getId(),
-                    "orderNo", order.getOrderNo(),
-                    "payAmount", order.getPayAmount()
-            ));
+        // 推送商家：店铺归属查商家域契约（拿绑定账号 userId），推送走 ws 域契约——
+        // 支付只负责"把钱的事说出去"，不认识任何别域的 Mapper
+        MerchantBrief merchant = merchantQueryApi.getMerchant(order.getMerchantId());
+        if (merchant != null && merchant.getUserId() != null) {
+            orderNotifyApi.notifyNewOrder(merchant.getUserId(), order.getId(),
+                    order.getOrderNo(), order.getPayAmount());
         }
 
         log.info("[支付回调] 支付成功：payNo={} orderNo={} amount={}分", req.getPayNo(), req.getOrderNo(), req.getAmount());

@@ -4,28 +4,30 @@ import com.humbird.single.merchant.entity.Merchant;
 
 /**
  * 门店简报：MerchantQueryApi 的返回契约。
- * 抢单大厅展示只需要门店名和地址——别的字段不出商家域。
+ * 门店名/地址给抢单大厅展示，userId 给支付域找推送目标——其余字段不出商家域。
  */
 public class MerchantBrief {
 
     private Long id;
     private String storeName;
     private String address;
+    private Long userId;
 
     public MerchantBrief() {
     }
 
-    public MerchantBrief(Long id, String storeName, String address) {
+    public MerchantBrief(Long id, String storeName, String address, Long userId) {
         this.id = id;
         this.storeName = storeName;
         this.address = address;
+        this.userId = userId;
     }
 
     public static MerchantBrief from(Merchant m) {
         if (m == null) {
             return null;
         }
-        return new MerchantBrief(m.getId(), m.getStoreName(), m.getAddress());
+        return new MerchantBrief(m.getId(), m.getStoreName(), m.getAddress(), m.getUserId());
     }
 
     public Long getId() {
@@ -50,5 +52,13 @@ public class MerchantBrief {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 }

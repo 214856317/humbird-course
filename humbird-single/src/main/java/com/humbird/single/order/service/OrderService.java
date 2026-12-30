@@ -8,22 +8,19 @@ import com.humbird.single.order.dto.CreateOrderRequest;
 import com.humbird.single.order.entity.OrderItem;
 import com.humbird.single.order.entity.OrderStateLog;
 import com.humbird.single.order.entity.Orders;
-import com.humbird.single.merchant.entity.ProductSku;
-import com.humbird.single.merchant.entity.ProductSpu;
+import com.humbird.single.merchant.dto.SkuBrief;
+import com.humbird.single.merchant.service.ProductQueryApi;
 import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
-import com.humbird.single.merchant.enums.ProductStatus;
 import com.humbird.single.order.mapper.InventoryMapper;
 import com.humbird.single.order.mapper.OrderItemMapper;
 import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.order.mapper.OrderStateLogMapper;
-import com.humbird.single.merchant.mapper.ProductSkuMapper;
-import com.humbird.single.merchant.mapper.ProductSpuMapper;
 import com.humbird.single.merchant.service.ProductStatsApi;
 import com.humbird.single.order.mq.OrderCloseMessage;
 import com.humbird.single.order.mq.OrderCloseProducer;
-import com.humbird.single.user.entity.Address;
-import com.humbird.single.user.mapper.AddressMapper;
+import com.humbird.single.user.dto.AddressBrief;
+import com.humbird.single.user.service.AddressQueryApi;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,11 +38,10 @@ import java.util.Map;
 @Service
 public class OrderService {
 
-    private final ProductSkuMapper productSkuMapper;
-    private final ProductSpuMapper productSpuMapper;
+    private final ProductQueryApi productQueryApi;
+    private final AddressQueryApi addressQueryApi;
     private final InventoryMapper inventoryMapper;
     private final ProductStatsApi productStatsApi;
-    private final AddressMapper addressMapper;
     private final OrderMapper orderMapper;
     private final OrderItemMapper orderItemMapper;
     private final OrderStateLogMapper stateLogMapper;
@@ -57,18 +53,17 @@ public class OrderService {
 
     private final OrderCloseProducer orderCloseProducer;
 
-    public OrderService(ProductSkuMapper productSkuMapper, ProductSpuMapper productSpuMapper,
+    public OrderService(ProductQueryApi productQueryApi, AddressQueryApi addressQueryApi,
                         InventoryMapper inventoryMapper, ProductStatsApi productStatsApi,
-                        AddressMapper addressMapper, OrderMapper orderMapper,
+                        OrderMapper orderMapper,
                         OrderItemMapper orderItemMapper, OrderStateLogMapper stateLogMapper,
                         OrderFlowService orderFlowService,
                         OrderTokenService tokenService, OrderNoGenerator orderNoGenerator,
                         OrderCoreService orderCoreService, OrderCloseProducer orderCloseProducer) {
-        this.productSkuMapper = productSkuMapper;
-        this.productSpuMapper = productSpuMapper;
+        this.productQueryApi = productQueryApi;
+        this.addressQueryApi = addressQueryApi;
         this.inventoryMapper = inventoryMapper;
         this.productStatsApi = productStatsApi;
-        this.addressMapper = addressMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.stateLogMapper = stateLogMapper;
@@ -90,30 +85,18 @@ public class OrderService {
         if (!owner.equals(userId)) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
-        // 1. 服务端查价：价格不信前端，skuId 查库为准
-        ProductSku sku = productSkuMapper.selectById(req.getSkuId());
-        if (sku == null || sku.getStatus() != ProductStatus.ON_SHELF.getCode()) {
+        // 1. 服务端查价：价格不信前端，skuId 查库为准（商品契约：不存在/已下架统一拿不到简报）
+        SkuBrief sku = productQueryApi.getOnShelfSku(req.getSkuId());
+        if (sku == null) {
             throw new BusinessException(ErrorCode.SKU_OFF_SHELF);
         }
 
-        // 2. 解析收货地址：不传 addressId 用默认地址；传了必须属于本人（防拿别人的地址 ID 下单）
-        Address address;
-        if (req.getAddressId() == null) {
-            address = addressMapper.selectOne(Wrappers.<Address>lambdaQuery()
-                    .eq(Address::getUserId, userId)
-                    .eq(Address::getIsDefault, 1)
-                    .last("LIMIT 1"));
-        } else {
-            address = addressMapper.selectById(req.getAddressId());
-        }
-        if (address == null || !address.getUserId().equals(userId)) {
-            throw new BusinessException(ErrorCode.ADDRESS_NOT_FOUND);
-        }
+        // 2. 解析收货地址：不传 addressId 用默认地址；归属校验在用户域契约里（防拿别人的地址 ID 下单）
+        AddressBrief address = addressQueryApi.resolveForOrder(userId, req.getAddressId());
 
         // 4. 服务端算钱：单价 × 数量
         long totalAmount = sku.getPrice() * req.getQuantity();
         // 5. 落订单主表：地址在下单那一刻冻结成快照；订单号来自生成器（自增 ID 不对外）
-        ProductSpu spu = productSpuMapper.selectById(sku.getSpuId());
         Orders orders = new Orders();
         orders.setOrderNo(orderNoGenerator.next());
         orders.setUserId(userId);
@@ -126,13 +109,13 @@ public class OrderService {
 
         // 6. 落明细快照：spu_name / sku_name / price 冻结在下单那一刻
         OrderItem item = new OrderItem();
-        item.setSkuId(sku.getId());
-        item.setSpuName(spu.getName());
-        item.setSkuName(sku.getName());
+        item.setSkuId(sku.getSkuId());
+        item.setSpuName(sku.getSpuName());
+        item.setSkuName(sku.getSkuName());
         item.setPrice(sku.getPrice());
         item.setQuantity(req.getQuantity());
 
-        orderCoreService.doCreateOrderTransaction(orders, item, sku.getId(), req.getQuantity());
+        orderCoreService.doCreateOrderTransaction(orders, item, sku.getSkuId(), req.getQuantity());
         //关单延迟消息：事物提交之后发送。
         orderCloseProducer.sendAfterCommit(OrderCloseMessage.of(orders.getId(), orders.getOrderNo()));
         return orders.getId();

@@ -1,11 +1,10 @@
-package com.humbird.single.user.controller;
+package com.humbird.single.admin;
 
 import com.humbird.common.result.R;
 import com.humbird.single.auth.RequireRole;
 import com.humbird.single.auth.UserContext;
 import com.humbird.single.order.entity.Orders;
 import com.humbird.single.user.dto.GrantRoleRequest;
-import com.humbird.single.user.service.AdminUserService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +22,10 @@ import java.util.Map;
  * 分层纪律：控制器只做鉴权与转发——数据访问与业务编排一律在 AdminUserService，
  * 控制器里看不到任何一个 mapper。
  * password 永不出库——service 返回前已显式剔除，凭代码纪律不靠自觉。
+ *
+ * 【域边界定位】本控制器属于独立 admin 聚合层（与 AdminUserService 同包）：
+ * 管理后台天然跨 user / merchant / order / rider 四域，拆分时不并入任何单一服务，
+ * 由独立的 admin 聚合服务（或网关聚合）承接。
  */
 @RestController
 @RequestMapping("/api/admin")

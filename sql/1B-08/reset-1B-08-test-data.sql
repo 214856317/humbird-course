@@ -16,7 +16,7 @@ UPDATE orders SET status = 0, pay_time = NULL WHERE id = 1;
 DELETE FROM order_state_log WHERE order_id = 1;
 DELETE FROM payment_record WHERE order_no = (SELECT order_no FROM orders WHERE id = 1);
 
--- ③ 库存两本账基线核对（退款回滚后此值应回升）
-SELECT id, name, stock, locked_stock, stock - locked_stock AS available, sales
-FROM product_sku
-WHERE id = (SELECT sku_id FROM order_item WHERE order_id = 1);
+-- ③ 库存基线核对（退款回滚后 locked_stock 应回升到基线；库存表 inventory 归订单域，ADR-06）
+SELECT i.sku_id, p.name, i.stock, i.locked_stock, i.stock - i.locked_stock AS available, p.sales
+FROM inventory i JOIN product_sku p ON p.id = i.sku_id
+WHERE i.sku_id = (SELECT sku_id FROM order_item WHERE order_id = 1);

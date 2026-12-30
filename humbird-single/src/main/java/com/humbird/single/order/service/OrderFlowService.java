@@ -4,6 +4,7 @@ import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
 import com.humbird.single.order.entity.OrderStateLog;
 import com.humbird.single.order.entity.Orders;
+import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.order.mapper.OrderMapper;
 import com.humbird.single.order.mapper.OrderStateLogMapper;
@@ -88,5 +89,18 @@ public class OrderFlowService {
         log.setRemark(remark);
         stateLogMapper.insert(log);
         return true;
+    }
+
+    /**
+     * 标记已支付（支付回调专用）：状态机流转到 PAID + 回写 pay_time，同一事务不可拆。
+     * payTime 由支付域传入——回调到达时刻是支付域的事实，订单域只负责落库。
+     * 非法流转（订单已取消等）由 transition 抛 4002，PayService 捕获后按幂等/差错定性。
+     */
+    @Transactional
+    public void markPaid(Long orderId, java.time.LocalDateTime payTime) {
+        Orders order = transition(orderId, OrderStatus.PAID.getCode(),
+                OperatorType.SYSTEM.getCode(), null, "支付回调");
+        order.setPayTime(payTime);
+        orderMapper.updateById(order);
     }
 }

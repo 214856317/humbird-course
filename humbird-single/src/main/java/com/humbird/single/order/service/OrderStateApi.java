@@ -12,4 +12,11 @@ public interface OrderStateApi {
 
     /** CAS 流转：从 fromStatus 到 toStatus，返回是否抢到（false = 状态已被别人改走或本就不合法） */
     boolean transitionIfStatus(Long orderId, int fromStatus, int toStatus, int operatorType, Long operatorId, String remark);
+
+    /**
+     * 标记已支付：流转到 PAID 并回写 pay_time（同一事务，粘连点 2 的契约解法）。
+     * payTime 是支付域的事实（回调到达时刻），由支付域传入——订单域不猜。
+     * 非法流转（如订单已取消）抛 4002，调用方（PayService）捕获后按幂等/差错定性。
+     */
+    void markPaid(Long orderId, java.time.LocalDateTime payTime);
 }

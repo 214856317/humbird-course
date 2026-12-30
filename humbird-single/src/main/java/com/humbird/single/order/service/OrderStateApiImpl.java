@@ -24,4 +24,9 @@ public class OrderStateApiImpl implements OrderStateApi {
     public boolean transitionIfStatus(Long orderId, int fromStatus, int toStatus, int operatorType, Long operatorId, String remark) {
         return orderFlowService.transitionIfStatus(orderId, fromStatus, toStatus, operatorType, operatorId, remark);
     }
+
+    @Override
+    public void markPaid(Long orderId, java.time.LocalDateTime payTime) {
+        orderFlowService.markPaid(orderId, payTime);
+    }
 }

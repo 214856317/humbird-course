@@ -1,4 +1,4 @@
-package com.humbird.single.user.service;
+package com.humbird.single.admin;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.humbird.common.exception.BusinessException;
@@ -35,6 +35,11 @@ import java.util.Map;
  * 两条纪律：
  * ① password 永不出库——返回前显式剔除，凭代码纪律不靠自觉；
  * ② 状态码只在枚举定义（UserStatus / MerchantStatus / OrderStatus / DeliveryStatus），业务代码禁止裸写数字。
+ *
+ * 【域边界定位】本类位于独立 admin 聚合层，不属于任何业务域：管理后台天然是跨域聚合
+ * （一屏同时看 user / merchant / order / rider 四域的数据），单体阶段这个耦合必然存在。
+ * 拆分时本层**不并入任何单一服务**——升格为独立的 admin 聚合服务（或由网关聚合各服务 API 实现）；
+ * 单独建包就是为了拆 user-service 时不会把这个跨域类一起拖走。
  */
 @Service
 public class AdminUserService {

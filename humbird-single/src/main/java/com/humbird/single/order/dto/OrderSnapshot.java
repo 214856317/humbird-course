@@ -2,6 +2,8 @@ package com.humbird.single.order.dto;
 
 import com.humbird.single.order.entity.Orders;
 
+import java.time.LocalDateTime;
+
 /**
  * 订单快照：OrderQueryApi 的返回契约。
  * 只暴露调用方真正要用的字段（orderNo/状态/merchantId/地址快照/实付金额），
@@ -12,9 +14,11 @@ public class OrderSnapshot {
     private Long id;
     private String orderNo;
     private Integer status;
+    private Long userId;
     private Long merchantId;
     private String addressSnapshot;
     private Long payAmount;
+    private LocalDateTime createTime;
 
     public OrderSnapshot() {
     }
@@ -27,10 +31,20 @@ public class OrderSnapshot {
         s.id = o.getId();
         s.orderNo = o.getOrderNo();
         s.status = o.getStatus();
+        s.userId = o.getUserId();
         s.merchantId = o.getMerchantId();
         s.addressSnapshot = o.getAddressSnapshot();
         s.payAmount = o.getPayAmount();
+        s.createTime = o.getCreateTime();
         return s;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public Long getId() {
@@ -79,5 +93,13 @@ public class OrderSnapshot {
 
     public void setPayAmount(Long payAmount) {
         this.payAmount = payAmount;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(LocalDateTime createTime) {
+        this.createTime = createTime;
     }
 }
