@@ -1,0 +1,31 @@
+server:
+  port: 8105
+
+spring:
+  application:
+    name: fulfillment-service     # 三处一致①：这里
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: test           # 与网关、单体保持同一命名空间
+        group: user
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/humbird_fulfillment?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
+
+humbird:
+  internal-token: humbird-internal-2024    # 服务间密钥，与单体 /internal/** 校验配对
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+
+logging:
+  level:
+    com.humbird.fulfillment.rider.mapper: debug

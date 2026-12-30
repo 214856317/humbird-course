@@ -1,6 +1,7 @@
-package com.humbird.single.merchant.service;
+package com.humbird.common.api;
 
-import com.humbird.single.merchant.dto.MerchantBrief;
+
+import com.humbird.common.api.dto.MerchantBrief;
 
 /**
  * 商家只读查询契约：其他域要看门店信息（如骑手抢单大厅展示），从这里拿简报，不许摸 MerchantMapper。

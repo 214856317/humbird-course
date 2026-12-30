@@ -1,4 +1,4 @@
-package com.humbird.single.rider.enums;
+package com.humbird.fulfillment.rider.enums;
 
 /**
  * 配送单状态机（delivery_order.status 取值）。

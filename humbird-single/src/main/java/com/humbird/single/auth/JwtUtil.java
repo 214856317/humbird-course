@@ -35,11 +35,12 @@ public class JwtUtil {
     }
 
     /** 签发 Token：userId 存进 subject，type 区分双 Token 用途 */
-    public String issue(Long userId, String type) {
+    public String issue(Long userId, String type, String roles) {
         long ttl = TYPE_REFRESH.equals(type) ? refreshTtlMs : accessTtlMs;
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim(CLAIM_TYPE, type)
+                .claim("roles", roles == null ? "" : roles)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + ttl))
                 .signWith(key)

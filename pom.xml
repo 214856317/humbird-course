@@ -24,6 +24,7 @@
         <module>humbird-prototype</module>
         <module>humbird-gateway</module>
         <module>user-service</module>
+        <module>fulfillment-service</module>
     </modules>
 
     <properties>

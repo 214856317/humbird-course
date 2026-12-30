@@ -1,4 +1,4 @@
-package com.humbird.single.auth;
+package com.humbird.common.auth;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

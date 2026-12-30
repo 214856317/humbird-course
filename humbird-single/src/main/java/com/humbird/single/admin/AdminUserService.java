@@ -6,12 +6,10 @@ import com.humbird.common.result.ErrorCode;
 import com.humbird.single.merchant.entity.Merchant;
 import com.humbird.single.merchant.enums.MerchantStatus;
 import com.humbird.single.merchant.mapper.MerchantMapper;
-import com.humbird.single.rider.entity.DeliveryOrder;
 import com.humbird.single.order.entity.Orders;
-import com.humbird.single.rider.enums.DeliveryStatus;
 import com.humbird.single.order.enums.OrderStatus;
-import com.humbird.single.rider.mapper.DeliveryOrderMapper;
 import com.humbird.single.order.mapper.OrderMapper;
+import com.humbird.single.remote.RiderStatsRemote;
 import com.humbird.single.user.entity.Role;
 import com.humbird.single.user.entity.User;
 import com.humbird.single.user.entity.UserRole;
@@ -49,18 +47,18 @@ public class AdminUserService {
     private final UserRoleMapper userRoleMapper;
     private final MerchantMapper merchantMapper;
     private final OrderMapper orderMapper;
-    private final DeliveryOrderMapper deliveryOrderMapper;
+    private final RiderStatsRemote riderStatsRemote;
     private final StringRedisTemplate redis;
 
     public AdminUserService(UserMapper userMapper, RoleMapper roleMapper, UserRoleMapper userRoleMapper,
                             MerchantMapper merchantMapper, OrderMapper orderMapper,
-                            DeliveryOrderMapper deliveryOrderMapper, StringRedisTemplate redis) {
+                            RiderStatsRemote riderStatsRemote, StringRedisTemplate redis) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
         this.merchantMapper = merchantMapper;
         this.orderMapper = orderMapper;
-        this.deliveryOrderMapper = deliveryOrderMapper;
+        this.riderStatsRemote = riderStatsRemote;
         this.redis = redis;
     }
 
@@ -136,23 +134,16 @@ public class AdminUserService {
             if (u == null) {
                 continue;
             }
-            long grabbing = deliveryOrderMapper.selectCount(Wrappers.<DeliveryOrder>lambdaQuery()
-                    .eq(DeliveryOrder::getRiderId, riderId)
-                    .in(DeliveryOrder::getStatus,
-                            DeliveryStatus.CLAIMED.getCode(),
-                            DeliveryStatus.PICKED_UP.getCode(),
-                            DeliveryStatus.DELIVERING.getCode()));
-            long finished = deliveryOrderMapper.selectCount(Wrappers.<DeliveryOrder>lambdaQuery()
-                    .eq(DeliveryOrder::getRiderId, riderId)
-                    .eq(DeliveryOrder::getStatus, DeliveryStatus.FINISHED.getCode()));
+            // 配送统计走骑手域内部 API（delivery_order 已随 2A-04 迁库），读容错：失败按 0
+            long[] stats = riderStatsRemote.stats(riderId);
             Map<String, Object> r = new LinkedHashMap<>();
             r.put("id", u.getId());
             r.put("username", u.getUsername());
             r.put("nickname", u.getNickname());
             r.put("phone", u.getPhone());
             r.put("status", u.getStatus());
-            r.put("deliveringCount", grabbing);
-            r.put("finishedCount", finished);
+            r.put("deliveringCount", stats[0]);
+            r.put("finishedCount", stats[1]);
             result.add(r);
         }
         return result;

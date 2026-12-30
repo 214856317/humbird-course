@@ -1,6 +1,4 @@
-package com.humbird.single.merchant.dto;
-
-import com.humbird.single.merchant.entity.Merchant;
+package com.humbird.common.api.dto;
 
 /**
  * 门店简报：MerchantQueryApi 的返回契约。
@@ -21,13 +19,6 @@ public class MerchantBrief {
         this.storeName = storeName;
         this.address = address;
         this.userId = userId;
-    }
-
-    public static MerchantBrief from(Merchant m) {
-        if (m == null) {
-            return null;
-        }
-        return new MerchantBrief(m.getId(), m.getStoreName(), m.getAddress(), m.getUserId());
     }
 
     public Long getId() {

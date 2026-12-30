@@ -1,6 +1,4 @@
-package com.humbird.single.order.dto;
-
-import com.humbird.single.order.entity.Orders;
+package com.humbird.common.api.dto;
 
 import java.time.LocalDateTime;
 
@@ -21,22 +19,6 @@ public class OrderSnapshot {
     private LocalDateTime createTime;
 
     public OrderSnapshot() {
-    }
-
-    public static OrderSnapshot from(Orders o) {
-        if (o == null) {
-            return null;
-        }
-        OrderSnapshot s = new OrderSnapshot();
-        s.id = o.getId();
-        s.orderNo = o.getOrderNo();
-        s.status = o.getStatus();
-        s.userId = o.getUserId();
-        s.merchantId = o.getMerchantId();
-        s.addressSnapshot = o.getAddressSnapshot();
-        s.payAmount = o.getPayAmount();
-        s.createTime = o.getCreateTime();
-        return s;
     }
 
     public Long getUserId() {

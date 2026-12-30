@@ -1,6 +1,4 @@
-package com.humbird.single.order.dto;
-
-import com.humbird.single.order.entity.OrderItem;
+package com.humbird.common.api.dto;
 
 /**
  * 订单明细快照：OrderQueryApi.getItems 的返回契约。
@@ -15,16 +13,6 @@ public class OrderItemSnapshot {
     private Integer quantity;
 
     public OrderItemSnapshot() {
-    }
-
-    public static OrderItemSnapshot from(OrderItem i) {
-        OrderItemSnapshot s = new OrderItemSnapshot();
-        s.skuId = i.getSkuId();
-        s.spuName = i.getSpuName();
-        s.skuName = i.getSkuName();
-        s.price = i.getPrice();
-        s.quantity = i.getQuantity();
-        return s;
     }
 
     public Long getSkuId() {
@@ -45,5 +33,25 @@ public class OrderItemSnapshot {
 
     public Integer getQuantity() {
         return quantity;
+    }
+
+    public void setSkuId(Long skuId) {
+        this.skuId = skuId;
+    }
+
+    public void setSpuName(String spuName) {
+        this.spuName = spuName;
+    }
+
+    public void setSkuName(String skuName) {
+        this.skuName = skuName;
+    }
+
+    public void setPrice(Long price) {
+        this.price = price;
+    }
+
+    public void setQuantity(Integer quantity) {
+        this.quantity = quantity;
     }
 }

@@ -1,18 +1,18 @@
 package com.humbird.single.pay.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.humbird.common.api.MerchantQueryApi;
+import com.humbird.common.api.OrderQueryApi;
+import com.humbird.common.api.OrderStateApi;
+import com.humbird.common.api.dto.MerchantBrief;
+import com.humbird.common.api.dto.OrderSnapshot;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
-import com.humbird.single.merchant.dto.MerchantBrief;
-import com.humbird.single.merchant.service.MerchantQueryApi;
-import com.humbird.single.order.dto.OrderSnapshot;
 import com.humbird.single.pay.entity.PaymentRecord;
 import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.pay.enums.PayStatus;
 import com.humbird.single.pay.mapper.PaymentRecordMapper;
 import com.humbird.single.order.service.OrderNoGenerator;
-import com.humbird.single.order.service.OrderQueryApi;
-import com.humbird.single.order.service.OrderStateApi;
 import com.humbird.single.pay.dto.PayNotifyRequest;
 import com.humbird.single.pay.gateway.MockPayGateway;
 import com.humbird.single.pay.util.PaySignUtil;

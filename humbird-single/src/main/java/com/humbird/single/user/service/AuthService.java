@@ -1,5 +1,6 @@
 package com.humbird.single.user.service;
 
+import com.baomidou.mybatisplus.core.toolkit.CollectionUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
@@ -19,6 +20,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 注册 / 登录 / 刷新 Token（1B-01，ADR-02）。
@@ -82,7 +85,8 @@ public class AuthService {
         if (user.getStatus() != UserStatus.ENABLED.getCode()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID.getCode(), "账号已被禁用");
         }
-        return issueTokens(user.getId());
+        List<String> roles = userRoleMapper.selectRoleCodesByUserId(user.getId());
+        return issueTokens(user.getId(),roles);
     }
 
     /** refreshToken 换发新双 Token；旧 accessToken 不作废（无状态 JWT 的明确简化，第 2 季网关统一治理） */
@@ -96,12 +100,19 @@ public class AuthService {
         if (user == null || user.getStatus() != UserStatus.ENABLED.getCode()) {
             throw new BusinessException(ErrorCode.TOKEN_EXPIRED);
         }
-        return issueTokens(userId);
+        List<String> roles = userRoleMapper.selectRoleCodesByUserId(user.getId());
+        return issueTokens(userId, roles);
     }
 
-    private TokenResponse issueTokens(Long userId) {
+    private TokenResponse issueTokens(Long userId, List<String> roles) {
+
+       String rolesStr = "";
+        if(!CollectionUtils.isEmpty(roles)) {
+            rolesStr = String.join(",", roles);
+        }
+
         return new TokenResponse(
-                jwtUtil.issue(userId, JwtUtil.TYPE_ACCESS),
-                jwtUtil.issue(userId, JwtUtil.TYPE_REFRESH));
+                jwtUtil.issue(userId, JwtUtil.TYPE_ACCESS, rolesStr),
+                jwtUtil.issue(userId, JwtUtil.TYPE_REFRESH,rolesStr));
     }
 }

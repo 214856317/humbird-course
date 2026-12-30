@@ -1,5 +1,5 @@
 server:
-  port: 8080          # 统一大门沿用单体端口：前端只需换地址，不改路径
+  port: 8080          # 网关是唯一对外入口：前端只换地址不改路径
 
 spring:
   application:
@@ -12,30 +12,28 @@ spring:
         group: user            # 与服务提供者一致
     gateway:
       routes:
-        # 2A-02 演示：先只放用户服务；其余路由在 2A-03 起随拆刀逐条增加
-        - id: user-route
-          uri: lb://user-service-test     # lb = 按服务名从 Nacos 找健康实例，不写 IP
+        - id: rider-route                     # 第一条：骑手端全部走新服务
+          uri: lb://fulfillment-service       # 三处一致：fulfillment yml 里的服务名
           predicates:
-            - Path=/api/user/**
-#          filters:
-#            - name:
-        # 2A-03 起逐条启用（先注释占位，让学生看到"加服务=加一条路由"）
-        # - id: merchant-route
-        #   uri: lb://merchant-service
-        #   predicates:
-        #     - Path=/api/merchant/**,/api/browse/**
-        # - id: order-route
-        #   uri: lb://order-service
-        #   predicates:
-        #     - Path=/api/orders/**,/api/order/**
-        # - id: pay-route
-        #   uri: lb://pay-service
-        #   predicates:
-        #     - Path=/api/pay/**
-        # - id: rider-route
-        #   uri: lb://rider-service
-        #   predicates:
-        #     - Path=/api/rider/**
+            - Path=/api/rider/**
+          filters:
+            - name: Role
+              args:
+                roles: rider                 # 这条路由只要骑手——网关统一裁决
+        - id: single-route                    # 第二条：默认——除骑手外的接口全走单体
+          uri: lb://humbird-single            # 三处一致：单体 yml 里的服务名
+          predicates:
+            - Path=/api/**
+# /internal/** 不配路由：网关层封禁，内部 API 只允许服务间直连
+# 2A-05 起逐条启用（先注释占位，让学生看到"加服务=加一条路由"）
+# - id: merchant-route
+#   uri: lb://merchant-service
+#   predicates:
+#     - Path=/api/merchant/**,/api/browse/**
+
+humbird:
+  jwt:
+    secret: humbird-course-jwt-secret-key-change-in-production   # 与单体同一把钥匙
 
 logging:
   level:

@@ -1,16 +1,16 @@
 package com.humbird.single.merchant.service;
 
+import com.humbird.common.api.DeliveryApi;
+import com.humbird.common.api.OrderQueryApi;
+import com.humbird.common.api.OrderStateApi;
+import com.humbird.common.api.dto.OrderItemSnapshot;
+import com.humbird.common.api.dto.OrderSnapshot;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
 import com.humbird.single.merchant.entity.Merchant;
-import com.humbird.single.order.dto.OrderItemSnapshot;
-import com.humbird.single.order.dto.OrderSnapshot;
 import com.humbird.single.order.enums.OperatorType;
 import com.humbird.single.order.enums.OrderStatus;
 import com.humbird.single.order.service.InventoryApi;
-import com.humbird.single.order.service.OrderQueryApi;
-import com.humbird.single.order.service.OrderStateApi;
-import com.humbird.single.rider.service.DeliveryPoolApi;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,23 +25,23 @@ import java.util.Map;
  * 三类回滚口径（本讲起）：取消 / 关单 / 退款——回滚一律挂在"条件更新赢了"之后，防重不靠自觉靠 CAS。
  * 域边界（收口后）：读订单一律经 OrderQueryApi 拿快照（requireStoreOrder/工作台/本店订单/退款明细）；
  * 改状态只走 OrderStateApi；释放库存走 InventoryApi、减销量走 ProductStatsApi（ADR-06）；
- * 落抢单池走骑手域 DeliveryPoolApi——商家域零跨域 Mapper。
+ * 落抢单池走骑手域 DeliveryApi（2A-04 起远程调 fulfillment）——商家域零跨域 Mapper。
  */
 @Slf4j
 @Service
 public class MerchantOrderService {
 
     private final OrderQueryApi orderQueryApi;
-    private final DeliveryPoolApi deliveryPoolApi;
+    private final DeliveryApi deliveryApi;
     private final InventoryApi inventoryApi;
     private final ProductStatsApi productStatsApi;
     private final OrderStateApi orderStateApi;
 
-    public MerchantOrderService(OrderQueryApi orderQueryApi, DeliveryPoolApi deliveryPoolApi,
+    public MerchantOrderService(OrderQueryApi orderQueryApi, DeliveryApi deliveryApi,
                                 InventoryApi inventoryApi, ProductStatsApi productStatsApi,
                                 OrderStateApi orderStateApi) {
         this.orderQueryApi = orderQueryApi;
-        this.deliveryPoolApi = deliveryPoolApi;
+        this.deliveryApi = deliveryApi;
         this.inventoryApi = inventoryApi;
         this.productStatsApi = productStatsApi;
         this.orderStateApi = orderStateApi;
@@ -69,7 +69,7 @@ public class MerchantOrderService {
                 OperatorType.MERCHANT.getCode(), operatorId, "商家出餐完成");
 
         OrderSnapshot order = orderQueryApi.getOrder(orderId);
-        deliveryPoolApi.dropIntoPool(orderId, store.getAddress(), order.getAddressSnapshot());
+        deliveryApi.createPoolRecord(orderId, store.getAddress(), order.getAddressSnapshot());
     }
 
     /**

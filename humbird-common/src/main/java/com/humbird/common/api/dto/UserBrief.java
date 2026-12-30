@@ -1,4 +1,4 @@
-package com.humbird.single.user.dto;
+package com.humbird.common.api.dto;
 
 /**
  * 骑手署名所需的最小用户信息（UserQueryApi 的返回契约）。
@@ -17,13 +17,6 @@ public class UserBrief {
         this.id = id;
         this.nickname = nickname;
         this.phone = phone;
-    }
-
-    public static UserBrief from(com.humbird.single.user.entity.User user) {
-        if (user == null) {
-            return null;
-        }
-        return new UserBrief(user.getId(), user.getNickname(), user.getPhone());
     }
 
     public Long getId() {

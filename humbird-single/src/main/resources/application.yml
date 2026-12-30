@@ -1,7 +1,13 @@
 server:
-  port: 8080
+  port: 8081          # 端口让位：8080 归网关，单体只对内网（业务流量从网关进）
 
 spring:
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: test
+        group: user
   application:
     name: humbird-single
   servlet:
@@ -25,6 +31,7 @@ spring:
     time-zone: Asia/Shanghai
 
 humbird:
+  internal-token: humbird-internal-2024    # 与 fulfillment 同一把钥匙
   cache:
     enabled: true              # 缓存总开关：true=1B-09 全部缓存生效；false=全部直查 DB（压测基线/对比）
   jwt:
@@ -53,13 +60,12 @@ logging:
     com.humbird.single.order.mapper: debug
     com.humbird.single.merchant.mapper: debug
     com.humbird.single.pay.mapper: debug
-    com.humbird.single.rider.mapper: debug
 
 
 
 pay:                                 # 模拟支付网关（生产换真实网关只动这一段 + MockPayGateway）
   merchant-key: humbird-course-pay-secret-key-32bytes   # 商户密钥：生产进配置中心/KMS，绝不入代码库
-  notify-url: http://localhost:8080/api/pay/notify      # 回调地址（模拟网关自调用，走真实 HTTP）
+  notify-url: http://localhost:8081/api/pay/notify      # 回调地址（模拟网关自调用，走真实 HTTP）
 
 
 rocketmq:

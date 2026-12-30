@@ -1,8 +1,9 @@
-package com.humbird.single.rider.service;
+package com.humbird.fulfillment.rider.service;
 
-import com.humbird.single.rider.entity.DeliveryOrder;
-import com.humbird.single.rider.enums.DeliveryStatus;
-import com.humbird.single.rider.mapper.DeliveryOrderMapper;
+
+import com.humbird.fulfillment.rider.entity.DeliveryOrder;
+import com.humbird.fulfillment.rider.enums.DeliveryStatus;
+import com.humbird.fulfillment.rider.mapper.DeliveryOrderMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;

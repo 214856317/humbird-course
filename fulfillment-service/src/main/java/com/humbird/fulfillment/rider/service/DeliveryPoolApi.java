@@ -1,4 +1,4 @@
-package com.humbird.single.rider.service;
+package com.humbird.fulfillment.rider.service;
 
 /**
  * 配送抢单池契约（骑手域对外）。

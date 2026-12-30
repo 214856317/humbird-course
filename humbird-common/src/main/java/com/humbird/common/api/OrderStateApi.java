@@ -1,4 +1,4 @@
-package com.humbird.single.order.service;
+package com.humbird.common.api;
 
 /**
  * 订单状态流转契约：全系统唯一允许改 orders.status 的地方是 OrderFlowService（ADR-05），

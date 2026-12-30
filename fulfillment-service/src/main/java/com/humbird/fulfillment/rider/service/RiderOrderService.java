@@ -1,20 +1,20 @@
-package com.humbird.single.rider.service;
+package com.humbird.fulfillment.rider.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.humbird.common.api.MerchantQueryApi;
+import com.humbird.common.api.OrderQueryApi;
+import com.humbird.common.api.OrderStateApi;
+import com.humbird.common.api.UserQueryApi;
+import com.humbird.common.api.dto.MerchantBrief;
+import com.humbird.common.api.dto.OrderSnapshot;
+import com.humbird.common.api.dto.UserBrief;
 import com.humbird.common.exception.BusinessException;
 import com.humbird.common.result.ErrorCode;
-import com.humbird.single.merchant.dto.MerchantBrief;
-import com.humbird.single.merchant.service.MerchantQueryApi;
-import com.humbird.single.order.dto.OrderSnapshot;
-import com.humbird.single.order.enums.OperatorType;
-import com.humbird.single.order.enums.OrderStatus;
-import com.humbird.single.order.service.OrderQueryApi;
-import com.humbird.single.order.service.OrderStateApi;
-import com.humbird.single.rider.entity.DeliveryOrder;
-import com.humbird.single.rider.enums.DeliveryStatus;
-import com.humbird.single.rider.mapper.DeliveryOrderMapper;
-import com.humbird.single.user.dto.UserBrief;
-import com.humbird.single.user.service.UserQueryApi;
+import com.humbird.fulfillment.remote.OperatorTypeMirror;
+import com.humbird.fulfillment.remote.OrderStatusMirror;
+import com.humbird.fulfillment.rider.entity.DeliveryOrder;
+import com.humbird.fulfillment.rider.enums.DeliveryStatus;
+import com.humbird.fulfillment.rider.mapper.DeliveryOrderMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,7 +72,7 @@ public class RiderOrderService {
         for (DeliveryOrder d : pool) {
             OrderSnapshot o = orderQueryApi.getOrder(d.getOrderId());
             // 死记录防线：订单已被超时关单等场景不再处于"已出餐"，池记录残留时大厅不展示（资格兜底在 grab 的 CAS）
-            if (o == null || o.getStatus() != OrderStatus.READY.getCode()) {
+            if (o == null || o.getStatus() != OrderStatusMirror.READY.getCode()) {
                 continue;
             }
             MerchantBrief store = merchantQueryApi.getMerchant(o.getMerchantId());
@@ -110,8 +110,8 @@ public class RiderOrderService {
 
         // 第二道卡：orders 状态 CAS 跟随（source of truth）；输了抛错整体回滚（署名一并撤销）
         boolean won = orderStateApi.transitionIfStatus(orderId,
-                OrderStatus.READY.getCode(), OrderStatus.DELIVERING.getCode(),
-                OperatorType.RIDER.getCode(), riderId, "骑手抢单");
+                OrderStatusMirror.READY.getCode(), OrderStatusMirror.DELIVERING.getCode(),
+                OperatorTypeMirror.RIDER.getCode(), riderId, "骑手抢单");
         if (!won) {
             log.error("[抢单] 配送单已署名但订单状态 CAS 落败（理论不可达，整体回滚）：orderId={} riderId={}", orderId, riderId);
             throw new BusinessException(ErrorCode.ORDER_STATE_ILLEGAL.getCode(), "订单状态已变化，抢单未成功");
@@ -161,8 +161,8 @@ public class RiderOrderService {
         delivery.setStatus(DeliveryStatus.FINISHED.getCode());
         delivery.setFinishTime(LocalDateTime.now());
         deliveryOrderMapper.updateById(delivery);
-        orderStateApi.transition(orderId, OrderStatus.COMPLETED.getCode(),
-                OperatorType.RIDER.getCode(), riderId, "骑手送达");
+        orderStateApi.transition(orderId, OrderStatusMirror.COMPLETED.getCode(),
+                OperatorTypeMirror.RIDER.getCode(), riderId, "骑手送达");
     }
 
     /**

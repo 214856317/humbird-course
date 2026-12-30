@@ -1,7 +1,7 @@
-package com.humbird.single.order.service;
+package com.humbird.common.api;
 
-import com.humbird.single.order.dto.OrderItemSnapshot;
-import com.humbird.single.order.dto.OrderSnapshot;
+import com.humbird.common.api.dto.OrderItemSnapshot;
+import com.humbird.common.api.dto.OrderSnapshot;
 
 import java.util.List;
 import java.util.Map;

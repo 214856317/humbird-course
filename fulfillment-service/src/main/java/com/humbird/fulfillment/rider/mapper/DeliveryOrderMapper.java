@@ -1,8 +1,9 @@
-package com.humbird.single.rider.mapper;
+package com.humbird.fulfillment.rider.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.humbird.single.rider.entity.DeliveryOrder;
-import com.humbird.single.rider.enums.DeliveryStatus;
+
+import com.humbird.fulfillment.rider.entity.DeliveryOrder;
+import com.humbird.fulfillment.rider.enums.DeliveryStatus;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;

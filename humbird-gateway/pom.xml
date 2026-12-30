@@ -33,6 +33,10 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.humbird</groupId>
+            <artifactId>humbird-common</artifactId>
+        </dependency>
     </dependencies>
 
     <build>

@@ -1,4 +1,4 @@
-package com.humbird.single.rider.entity;
+package com.humbird.fulfillment.rider.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;

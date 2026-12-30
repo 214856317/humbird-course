@@ -1,6 +1,7 @@
-package com.humbird.single.user.service;
+package com.humbird.common.api;
 
-import com.humbird.single.user.dto.UserBrief;
+
+import com.humbird.common.api.dto.UserBrief;
 
 public interface UserQueryApi {
 
