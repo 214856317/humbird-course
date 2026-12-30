@@ -23,10 +23,13 @@ public class AuthWebConfig implements WebMvcConfigurer {
     /**
      * 无需凭证的接口放行清单。
      * 支付回调与模拟收银台在列：网关不是用户，没有 JWT——它的身份靠验签证明，放行只是放它进门，进门后还有验签把关。
+     * /internal/** 也在列：服务间调用的钥匙是 X-Internal-Token（InternalTokenFilter 把守），
+     * 不是用户 JWT——登录拦截器放行 ≠ 裸奔，两套鉴权各管各的门。
      */
     private static final String[] OPEN_APIS = {
             "/auth/register", "/auth/login", "/auth/refresh", "/api/health",
             "/api/pay/notify", "/api/pay/gateway/**",
+            "/internal/**",
             "/ws/**"
     };
 
