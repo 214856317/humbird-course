@@ -28,6 +28,10 @@ spring:
           uri: lb://humbird-single
           predicates:
             - Path=/ws/**
+        - id: single-auth-route               # 登录/注册：单体老路径不带 /api 前缀（历史包袱，跟随单体）
+          uri: lb://humbird-single
+          predicates:
+            - Path=/auth/**
         - id: single-route                    # 最后一条：默认——除骑手外的接口全走单体
           uri: lb://humbird-single            # 三处一致：单体 yml 里的服务名
           predicates:
